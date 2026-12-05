@@ -510,7 +510,7 @@
         <button type="button" class="egg-exit golf-exit">Exit</button>
       </div>
       <p class="egg-note golf-note">Level 1 of 5. Pull back from the ball to shoot.</p>
-      <canvas class="golf-canvas" width="640" height="440" aria-label="Mini golf course"></canvas>
+      <canvas class="golf-canvas" width="1280" height="880" aria-label="Mini golf course"></canvas>
     </div>
   </div>
   <div class="book" hidden>
@@ -740,6 +740,18 @@
     const golfExit = document.querySelector(".golf-exit");
     const canvas = document.querySelector(".golf-canvas");
     const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    const ballSprite = document.createElement("canvas");
+    const spriteSize = 96;
+    ballSprite.width = spriteSize;
+    ballSprite.height = spriteSize;
+    const spriteCtx = ballSprite.getContext("2d", { willReadFrequently: true });
+    const dimples = Array.from({ length: 28 }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / 28;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      const lon = Math.PI * (1 + Math.sqrt(5)) * i;
+      return [Math.cos(lon) * ring, y, Math.sin(lon) * ring];
+    });
     const courseW = 320;
     const courseH = 220;
     const courses = [
@@ -780,7 +792,11 @@
     let aiming = false;
     let aimCourse = null;
     let aimOverlay = null;
-    let spin = 0;
+    let orient = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1]
+    ];
     let ball = { x: 0, y: 0, vx: 0, vy: 0, r: 7 };
     let hole = { x: 0, y: 0, r: 12 };
     let walls = [];
@@ -798,7 +814,7 @@
       aiming = false;
       aimCourse = null;
       aimOverlay = null;
-      spin = 0;
+      orient = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
       hideAim();
     }
 
@@ -832,6 +848,110 @@
         x: canvasRect.left - overlayRect.left + (x / courseW) * canvasRect.width,
         y: canvasRect.top - overlayRect.top + (y / courseH) * canvasRect.height
       };
+    }
+
+    function rotateOrient(ax, ay, angle) {
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      const apply = (x, y, z) => {
+        const dot = x * ax + y * ay;
+        return [
+          x * c + ay * z * s + ax * dot * (1 - c),
+          y * c - ax * z * s + ay * dot * (1 - c),
+          z * c + (ax * y - ay * x) * s
+        ];
+      };
+      const cols = [0, 1, 2].map((j) => apply(orient[0][j], orient[1][j], orient[2][j]));
+      const norm = (v) => {
+        const len = Math.hypot(v[0], v[1], v[2]) || 1;
+        return [v[0] / len, v[1] / len, v[2] / len];
+      };
+      const c0 = norm(cols[0]);
+      const along = c0[0] * cols[1][0] + c0[1] * cols[1][1] + c0[2] * cols[1][2];
+      const c1 = norm([
+        cols[1][0] - c0[0] * along,
+        cols[1][1] - c0[1] * along,
+        cols[1][2] - c0[2] * along
+      ]);
+      const c2 = [
+        c0[1] * c1[2] - c0[2] * c1[1],
+        c0[2] * c1[0] - c0[0] * c1[2],
+        c0[0] * c1[1] - c0[1] * c1[0]
+      ];
+      orient = [
+        [c0[0], c1[0], c2[0]],
+        [c0[1], c1[1], c2[1]],
+        [c0[2], c1[2], c2[2]]
+      ];
+    }
+
+    function drawSphere(x, y, radius) {
+      const img = spriteCtx.createImageData(spriteSize, spriteSize);
+      const data = img.data;
+      const lightX = -0.34;
+      const lightY = -0.48;
+      const lightZ = 0.81;
+      for (let py = 0; py < spriteSize; py += 1) {
+        for (let px = 0; px < spriteSize; px += 1) {
+          const nx = ((px + 0.5) / spriteSize) * 2 - 1;
+          const ny = ((py + 0.5) / spriteSize) * 2 - 1;
+          const r2 = nx * nx + ny * ny;
+          const i = (py * spriteSize + px) * 4;
+          if (r2 >= 1) continue;
+          const nz = Math.sqrt(1 - r2);
+          const lx = orient[0][0] * nx + orient[1][0] * ny + orient[2][0] * nz;
+          const ly = orient[0][1] * nx + orient[1][1] * ny + orient[2][1] * nz;
+          const lz = orient[0][2] * nx + orient[1][2] * ny + orient[2][2] * nz;
+          let light = Math.max(0, nx * lightX + ny * lightY + nz * lightZ);
+          light = 0.34 + 0.66 * Math.pow(light, 0.85) * (0.7 + 0.3 * nz);
+          let red = 90 + (236 - 90) * light;
+          let green = 102 + (242 - 102) * light;
+          let blue = 118 + (248 - 118) * light;
+          const band = Math.abs(lz);
+          const stripe = band < 0.2 ? 1 - band / 0.2 : 0;
+          const soft = stripe * stripe * (3 - 2 * stripe);
+          if (soft > 0) {
+            red += (108 - red) * soft * 0.42;
+            green += (120 - green) * soft * 0.42;
+            blue += (138 - blue) * soft * 0.42;
+          }
+          let pit = 0;
+          let rim = 0;
+          dimples.forEach((dimple) => {
+            const facing = lx * dimple[0] + ly * dimple[1] + lz * dimple[2];
+            if (facing > 0.955) {
+              const depth = (facing - 0.955) / 0.045;
+              if (depth > 0.42) pit = Math.max(pit, (depth - 0.42) / 0.58);
+              else rim = Math.max(rim, 1 - Math.abs(depth - 0.28) / 0.28);
+            }
+          });
+          if (rim > 0) {
+            red = Math.min(255, red + rim * 16);
+            green = Math.min(255, green + rim * 18);
+            blue = Math.min(255, blue + rim * 20);
+          }
+          if (pit > 0) {
+            red *= 1 - pit * 0.28;
+            green *= 1 - pit * 0.28;
+            blue *= 1 - pit * 0.24;
+          }
+          const hx = lightX;
+          const hy = lightY;
+          const hz = lightZ + 1;
+          const hl = Math.hypot(hx, hy, hz);
+          const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), 36);
+          red = Math.min(255, red + spec * 72);
+          green = Math.min(255, green + spec * 80);
+          blue = Math.min(255, blue + spec * 90);
+          const edge = Math.min(1, (1 - Math.sqrt(r2)) * spriteSize * 0.55);
+          data[i] = red;
+          data[i + 1] = green;
+          data[i + 2] = blue;
+          data[i + 3] = edge * 255;
+        }
+      }
+      spriteCtx.putImageData(img, 0, 0);
+      ctx.drawImage(ballSprite, x - radius, y - radius, radius * 2, radius * 2);
     }
 
     function bounce(nx, ny) {
@@ -910,10 +1030,11 @@
         const h = Math.min(sub, left);
         ball.x += ball.vx * h;
         ball.y += ball.vy * h;
-        spin += Math.hypot(ball.vx, ball.vy) * h / ball.r;
+        let speed = Math.hypot(ball.vx, ball.vy);
+        if (speed > 0) rotateOrient(-ball.vy / speed, ball.vx / speed, (speed * h) / ball.r);
         walls.forEach(collideWall);
         collideBounds();
-        const speed = Math.hypot(ball.vx, ball.vy);
+        speed = Math.hypot(ball.vx, ball.vy);
         const dist = Math.hypot(ball.x - hole.x, ball.y - hole.y);
         if (dist < hole.r * 0.55 || (dist < hole.r * 0.9 && speed < 90)) {
           sinkBall();
@@ -977,44 +1098,7 @@
       ctx.fill();
 
       const radius = Math.max(sinking ? ball.r * (1 - sinkT) : ball.r, 0.2);
-      ctx.save();
-      ctx.translate(ball.x, ball.y);
-      ctx.rotate(spin);
-      const body = ctx.createRadialGradient(-radius * 0.25, -radius * 0.32, radius * 0.1, 0, 0, radius);
-      body.addColorStop(0, "#f7fbff");
-      body.addColorStop(0.42, "#d5dee8");
-      body.addColorStop(1, "#525d6f");
-      ctx.fillStyle = body;
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#8b97a8";
-      for (let i = 0; i < 6; i += 1) {
-        const angle = (Math.PI * 2 * i) / 6;
-        ctx.beginPath();
-        ctx.arc(Math.cos(angle) * radius * 0.46, Math.sin(angle) * radius * 0.46, radius * 0.13, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = "#6d7c90";
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, radius * 0.72, radius * 0.26, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      const gleam = ctx.createRadialGradient(
-        ball.x - radius * 0.35,
-        ball.y - radius * 0.42,
-        0.2,
-        ball.x - radius * 0.2,
-        ball.y - radius * 0.2,
-        radius * 0.55
-      );
-      gleam.addColorStop(0, "#ffffffcc");
-      gleam.addColorStop(1, "#ffffff00");
-      ctx.fillStyle = gleam;
-      ctx.beginPath();
-      ctx.arc(ball.x, ball.y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      drawSphere(ball.x, ball.y, radius);
       golfNote.textContent = golfStatus();
     }
 
