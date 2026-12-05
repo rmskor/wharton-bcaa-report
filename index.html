@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BCAA</title>
-<meta name="description" content="BCAA final report, elevator pitch and IPS, and trading notes.">
+<meta name="description" content="BCAA final report, client case, elevator pitch and IPS, and trading notes.">
 <style>
   :root {
     color-scheme: light;
@@ -97,7 +97,7 @@
     pointer-events: none;
   }
 
-  /* Notch stays --notch tall and tracks label centers at 1/6, 1/2, and 5/6. */
+  /* Notch stays --notch tall and tracks label centers at 1/8, 3/8, 5/8, and 7/8. */
   .marker #top,
   .marker #bottom {
     position: absolute;
@@ -119,12 +119,14 @@
     box-shadow: 0 -14px 22px #2e364314;
   }
 
-  #tab1:checked ~ .marker #top { height: max(0px, calc(100% / 6 - var(--notch) / 2)); }
-  #tab1:checked ~ .marker #bottom { height: max(0px, calc(100% - 100% / 6 - var(--notch) / 2)); }
-  #tab2:checked ~ .marker #top,
-  #tab2:checked ~ .marker #bottom { height: max(0px, calc(50% - var(--notch) / 2)); }
-  #tab3:checked ~ .marker #top { height: max(0px, calc(100% - 100% / 6 - var(--notch) / 2)); }
-  #tab3:checked ~ .marker #bottom { height: max(0px, calc(100% / 6 - var(--notch) / 2)); }
+  #tab1:checked ~ .marker #top { height: max(0px, calc(100% / 8 - var(--notch) / 2)); }
+  #tab1:checked ~ .marker #bottom { height: max(0px, calc(100% - 100% / 8 - var(--notch) / 2)); }
+  #tab2:checked ~ .marker #top { height: max(0px, calc(100% / 8 * 3 - var(--notch) / 2)); }
+  #tab2:checked ~ .marker #bottom { height: max(0px, calc(100% - 100% / 8 * 3 - var(--notch) / 2)); }
+  #tab3:checked ~ .marker #top { height: max(0px, calc(100% / 8 * 5 - var(--notch) / 2)); }
+  #tab3:checked ~ .marker #bottom { height: max(0px, calc(100% - 100% / 8 * 5 - var(--notch) / 2)); }
+  #tab4:checked ~ .marker #top { height: max(0px, calc(100% - 100% / 8 - var(--notch) / 2)); }
+  #tab4:checked ~ .marker #bottom { height: max(0px, calc(100% / 8 - var(--notch) / 2)); }
 
   .stage {
     position: relative;
@@ -155,7 +157,8 @@
 
   .popup:has(#tab1:checked) .frame-1,
   .popup:has(#tab2:checked) .frame-2,
-  .popup:has(#tab3:checked) .frame-3 {
+  .popup:has(#tab3:checked) .frame-3,
+  .popup:has(#tab4:checked) .frame-4 {
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -200,6 +203,8 @@
       <label for="tab2">Elevator<br>pitch IPS</label>
       <input type="radio" id="tab3" name="tab">
       <label for="tab3">Trading notes<br>analysis</label>
+      <input type="radio" id="tab4" name="tab">
+      <label for="tab4">Our<br>client</label>
       <div class="marker" aria-hidden="true">
         <div id="top"></div>
         <div id="bottom"></div>
@@ -209,10 +214,11 @@
       <iframe class="frame frame-1" src="report.html" title="Final report"></iframe>
       <iframe class="frame frame-2" src="elevator-pitch-ips.html" title="Elevator pitch and IPS"></iframe>
       <iframe class="frame frame-3" src="trading-notes.html" title="Trading notes analysis"></iframe>
+      <iframe class="frame frame-4" src="our-client.html" title="Our client"></iframe>
     </div>
   </div>
   <script>
-    const tabs = ["report", "pitch", "notes"];
+    const tabs = ["report", "pitch", "notes", "client"];
     const inputs = [...document.querySelectorAll('input[name="tab"]')];
 
     function applyHash() {
