@@ -301,6 +301,34 @@
 
   .marble:disabled { cursor: default; }
 
+  .golf {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #d3dce6d6;
+    backdrop-filter: blur(8px);
+  }
+
+  .golf[hidden] { display: none; }
+
+  .golf-card { width: min(560px, 100%); }
+
+  .golf-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 320 / 220;
+    border-radius: 28px;
+    background: #c9d3de;
+    box-shadow: inset 0 2px 12px #2e364322;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
   @keyframes egg-pop {
     from { opacity: 0; transform: translateY(16px) scale(0.98); }
     to { opacity: 1; transform: none; }
@@ -351,6 +379,16 @@
       </div>
       <p class="egg-note">Slide the marbles into order.</p>
       <div class="egg-board"></div>
+    </div>
+  </div>
+  <div class="golf" hidden>
+    <div class="golf-card egg-card" role="dialog" aria-modal="true" aria-labelledby="golf-title">
+      <div class="egg-head">
+        <h2 id="golf-title">Mini golf</h2>
+        <button type="button" class="egg-exit golf-exit">Exit</button>
+      </div>
+      <p class="egg-note golf-note">Level 1 of 5. Drag from the ball to shoot.</p>
+      <canvas class="golf-canvas" width="640" height="440" aria-label="Mini golf course"></canvas>
     </div>
   </div>
   <script>
@@ -459,9 +497,24 @@
           el.style.transition = "";
         }
       });
-      const solved = isSolved();
-      eggNote.textContent = solved ? "Solved." : "Slide the marbles into order.";
-      marbles.forEach((el) => { el.disabled = solved; });
+      eggNote.textContent = isSolved() ? "Solved." : "Slide the marbles into order.";
+    }
+
+    let tenTaps = 0;
+
+    function onMarbleClick(n) {
+      if (!golf.hidden) return;
+      if (n === 10) {
+        tenTaps += 1;
+        if (tenTaps >= 5) {
+          tenTaps = 0;
+          openGolf();
+          return;
+        }
+      } else {
+        tenTaps = 0;
+      }
+      slide(n);
     }
 
     function slide(n) {
@@ -482,13 +535,14 @@
         button.className = "marble";
         button.textContent = String(n);
         button.style.background = marbleGradient(n);
-        button.addEventListener("click", () => slide(n));
+        button.addEventListener("click", () => onMarbleClick(n));
         eggBoard.append(button);
         marbles.set(n, button);
       }
     }
 
     function openPuzzle() {
+      tenTaps = 0;
       shuffle();
       render(false);
       egg.hidden = false;
@@ -496,6 +550,7 @@
     }
 
     function closePuzzle() {
+      closeGolf();
       egg.hidden = true;
       clientLabel.focus();
     }
@@ -515,8 +570,300 @@
       });
     });
     eggExit.addEventListener("click", closePuzzle);
+
+    const golf = document.querySelector(".golf");
+    const golfNote = document.querySelector(".golf-note");
+    const golfExit = document.querySelector(".golf-exit");
+    const canvas = document.querySelector(".golf-canvas");
+    const ctx = canvas.getContext("2d");
+    const courseW = 320;
+    const courseH = 220;
+    const courses = [
+      { ball: [42, 110], hole: [278, 110], walls: [] },
+      { ball: [42, 176], hole: [276, 42], walls: [{ x: 146, y: 0, w: 18, h: 128 }] },
+      {
+        ball: [42, 110],
+        hole: [278, 110],
+        walls: [
+          { x: 148, y: 0, w: 18, h: 72 },
+          { x: 148, y: 148, w: 18, h: 72 }
+        ]
+      },
+      {
+        ball: [40, 40],
+        hole: [278, 178],
+        walls: [
+          { x: 0, y: 96, w: 210, h: 16 },
+          { x: 194, y: 96, w: 16, h: 124 }
+        ]
+      },
+      {
+        ball: [40, 180],
+        hole: [278, 36],
+        walls: [
+          { x: 108, y: 0, w: 16, h: 146 },
+          { x: 196, y: 74, w: 16, h: 146 },
+          { x: 0, y: 108, w: 78, h: 14 }
+        ]
+      }
+    ];
+    let level = 0;
+    let strokes = 0;
+    let finished = false;
+    let moving = false;
+    let sinking = false;
+    let sinkT = 0;
+    let aiming = false;
+    let aim = null;
+    let ball = { x: 0, y: 0, vx: 0, vy: 0, r: 7 };
+    let hole = { x: 0, y: 0, r: 12 };
+    let walls = [];
+    let golfFrame = 0;
+
+    function loadLevel(index) {
+      const course = courses[index];
+      ball = { x: course.ball[0], y: course.ball[1], vx: 0, vy: 0, r: 7 };
+      hole = { x: course.hole[0], y: course.hole[1], r: 12 };
+      walls = course.walls;
+      strokes = 0;
+      moving = false;
+      sinking = false;
+      sinkT = 0;
+      aiming = false;
+      aim = null;
+    }
+
+    function golfStatus() {
+      if (finished) return "Finished.";
+      const strokeLabel = strokes === 1 ? "1 stroke" : `${strokes} strokes`;
+      if (moving || sinking) return `Level ${level + 1} of 5 · ${strokeLabel}`;
+      return `Level ${level + 1} of 5 · ${strokeLabel}. Drag from the ball to shoot.`;
+    }
+
+    function pointerPos(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * courseW,
+        y: ((event.clientY - rect.top) / rect.height) * courseH
+      };
+    }
+
+    function reflect(nx, ny) {
+      const speedIn = ball.vx * nx + ball.vy * ny;
+      if (speedIn >= 0) return;
+      ball.vx -= 1.55 * speedIn * nx;
+      ball.vy -= 1.55 * speedIn * ny;
+    }
+
+    function collideWall(rect) {
+      const nearestX = Math.max(rect.x, Math.min(ball.x, rect.x + rect.w));
+      const nearestY = Math.max(rect.y, Math.min(ball.y, rect.y + rect.h));
+      let dx = ball.x - nearestX;
+      let dy = ball.y - nearestY;
+      const dist = Math.hypot(dx, dy);
+      if (dist === 0) {
+        const left = ball.x - rect.x;
+        const right = rect.x + rect.w - ball.x;
+        const top = ball.y - rect.y;
+        const bottom = rect.y + rect.h - ball.y;
+        const min = Math.min(left, right, top, bottom);
+        if (min === left) { ball.x = rect.x - ball.r; reflect(-1, 0); }
+        else if (min === right) { ball.x = rect.x + rect.w + ball.r; reflect(1, 0); }
+        else if (min === top) { ball.y = rect.y - ball.r; reflect(0, -1); }
+        else { ball.y = rect.y + rect.h + ball.r; reflect(0, 1); }
+        return;
+      }
+      if (dist >= ball.r) return;
+      dx /= dist;
+      dy /= dist;
+      ball.x += dx * (ball.r - dist);
+      ball.y += dy * (ball.r - dist);
+      reflect(dx, dy);
+    }
+
+    function collideBounds() {
+      if (ball.x < ball.r) { ball.x = ball.r; reflect(-1, 0); }
+      if (ball.x > courseW - ball.r) { ball.x = courseW - ball.r; reflect(1, 0); }
+      if (ball.y < ball.r) { ball.y = ball.r; reflect(0, -1); }
+      if (ball.y > courseH - ball.r) { ball.y = courseH - ball.r; reflect(0, 1); }
+    }
+
+    function sinkBall() {
+      sinking = true;
+      sinkT = 0;
+      moving = false;
+      ball.vx = 0;
+      ball.vy = 0;
+    }
+
+    function stepBall() {
+      if (sinking) {
+        sinkT += 0.07;
+        ball.x += (hole.x - ball.x) * 0.22;
+        ball.y += (hole.y - ball.y) * 0.22;
+        if (sinkT >= 1) {
+          sinking = false;
+          if (level >= courses.length - 1) finished = true;
+          else {
+            level += 1;
+            loadLevel(level);
+          }
+        }
+        return;
+      }
+      if (!moving) return;
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+      ball.vx *= 0.982;
+      ball.vy *= 0.982;
+      walls.forEach(collideWall);
+      collideBounds();
+      const speed = Math.hypot(ball.vx, ball.vy);
+      const dist = Math.hypot(ball.x - hole.x, ball.y - hole.y);
+      if (dist < hole.r * 0.55 || (dist < hole.r * 0.9 && speed < 1.7)) {
+        sinkBall();
+        return;
+      }
+      if (speed < 0.045) {
+        ball.vx = 0;
+        ball.vy = 0;
+        moving = false;
+      }
+    }
+
+    function roundRect(x, y, w, h, radius) {
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(x, y, w, h, radius);
+      else ctx.rect(x, y, w, h);
+    }
+
+    function drawGolf() {
+      ctx.setTransform(canvas.width / courseW, 0, 0, canvas.height / courseH, 0, 0);
+      ctx.clearRect(0, 0, courseW, courseH);
+      ctx.fillStyle = "#c9d3de";
+      ctx.fillRect(0, 0, courseW, courseH);
+
+      ctx.fillStyle = "#3f4c5e";
+      ctx.beginPath();
+      ctx.arc(hole.x, hole.y, hole.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#7d8ba0";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = "#525d6f";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hole.x, hole.y);
+      ctx.lineTo(hole.x, hole.y - 26);
+      ctx.stroke();
+      ctx.fillStyle = "#8b97a8";
+      ctx.beginPath();
+      ctx.moveTo(hole.x, hole.y - 26);
+      ctx.lineTo(hole.x + 13, hole.y - 20);
+      ctx.lineTo(hole.x, hole.y - 14);
+      ctx.fill();
+
+      walls.forEach((rect) => {
+        ctx.fillStyle = "#ebf0f4";
+        roundRect(rect.x, rect.y, rect.w, rect.h, 6);
+        ctx.fill();
+      });
+
+      if (aiming && aim && !moving && !sinking && !finished) {
+        const dx = aim.x - ball.x;
+        const dy = aim.y - ball.y;
+        const len = Math.hypot(dx, dy);
+        if (len > 8) {
+          const capped = Math.min(len, 120);
+          ctx.strokeStyle = "#525d6f";
+          ctx.globalAlpha = 0.55;
+          ctx.setLineDash([4, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ball.x, ball.y);
+          ctx.lineTo(ball.x + (dx / len) * capped, ball.y + (dy / len) * capped);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      const radius = sinking ? ball.r * (1 - sinkT) : ball.r;
+      const gradient = ctx.createRadialGradient(ball.x - 2, ball.y - 3, 1, ball.x, ball.y, radius || 1);
+      gradient.addColorStop(0, "#f7fbff");
+      gradient.addColorStop(0.35, "#d5dee8");
+      gradient.addColorStop(1, "#525d6f");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, Math.max(radius, 0.2), 0, Math.PI * 2);
+      ctx.fill();
+      golfNote.textContent = golfStatus();
+    }
+
+    function shoot(pos) {
+      if (moving || sinking || finished) return;
+      const dx = pos.x - ball.x;
+      const dy = pos.y - ball.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 8) return;
+      const capped = Math.min(len, 120);
+      const speed = (capped / 120) * 6.4;
+      ball.vx = (dx / len) * speed;
+      ball.vy = (dy / len) * speed;
+      strokes += 1;
+      moving = true;
+    }
+
+    function golfLoop() {
+      if (golf.hidden) return;
+      stepBall();
+      drawGolf();
+      golfFrame = requestAnimationFrame(golfLoop);
+    }
+
+    function openGolf() {
+      level = 0;
+      finished = false;
+      loadLevel(0);
+      golf.hidden = false;
+      golfExit.focus();
+      cancelAnimationFrame(golfFrame);
+      golfFrame = requestAnimationFrame(golfLoop);
+    }
+
+    function closeGolf() {
+      golf.hidden = true;
+      aiming = false;
+      cancelAnimationFrame(golfFrame);
+      tenTaps = 0;
+      if (!egg.hidden) eggExit.focus();
+    }
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (golf.hidden || moving || sinking || finished) return;
+      aiming = true;
+      aim = pointerPos(event);
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!aiming) return;
+      aim = pointerPos(event);
+    });
+    canvas.addEventListener("pointerup", (event) => {
+      if (!aiming) return;
+      aiming = false;
+      shoot(pointerPos(event));
+      aim = null;
+    });
+    canvas.addEventListener("pointercancel", () => { aiming = false; aim = null; });
+    golfExit.addEventListener("click", closeGolf);
     document.addEventListener("keydown", (event) => {
-      if (!egg.hidden && event.key === "Escape") closePuzzle();
+      if (event.key !== "Escape") return;
+      if (!golf.hidden) {
+        closeGolf();
+        return;
+      }
+      if (!egg.hidden) closePuzzle();
     });
   </script>
 </body>
