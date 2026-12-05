@@ -801,6 +801,146 @@
     .mines-mult.pop { animation: none; }
   }
 
+  .roulette {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: #d3dce6d6;
+    backdrop-filter: blur(8px);
+  }
+
+  .roulette[hidden] { display: none; }
+
+  .roulette-card {
+    width: min(920px, 100%);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+  }
+
+  .roulette-card .book-equity { font-size: 40px; }
+
+  .roulette-top {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .roulette-wheel {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #c9d3de;
+    box-shadow: inset 0 2px 12px #2e364322;
+  }
+
+  .roulette-board,
+  .roulette-dozens {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+
+  .roulette-dozens { margin-top: 4px; }
+
+  .roulette-outs {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .roulette-spot {
+    position: relative;
+    border: 0;
+    border-radius: 8px;
+    background: #ebf0f4;
+    color: #525d6f;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    min-height: 30px;
+    padding: 4px 2px 12px;
+    cursor: pointer;
+  }
+
+  .roulette-spot.red { color: #8a5c66; }
+  .roulette-spot.zero,
+  .roulette-spot.fill-red { background: #8a5c66; color: #f4f7fa; }
+  .roulette-spot.fill-black { background: #525d6f; color: #f4f7fa; }
+  .roulette-spot.zero { background: #6f7f78; }
+  .roulette-spot.lit { box-shadow: inset 0 0 0 2px #ebf0f4, 0 0 0 2px #525d6f; }
+  .roulette-spot:disabled { cursor: default; }
+
+  .roulette-spot .chip {
+    position: absolute;
+    left: 50%;
+    bottom: 2px;
+    transform: translateX(-50%);
+    min-width: 18px;
+    border-radius: 999px;
+    background: #3f4c5e;
+    color: #f4f7fa;
+    font-size: 9px;
+    line-height: 14px;
+    padding: 0 4px;
+  }
+
+  .roulette-spot.fill-black .chip,
+  .roulette-spot.fill-red .chip,
+  .roulette-spot.zero .chip {
+    background: #f4f7fa;
+    color: #525d6f;
+  }
+
+  .roulette-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .roulette-spin,
+  .roulette-clear {
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 12px 8px;
+    cursor: pointer;
+  }
+
+  .roulette-spin {
+    flex: 1;
+    background: #525d6f;
+    color: #f4f7fa;
+  }
+
+  .roulette-clear {
+    flex: 0 0 96px;
+    background: var(--frame);
+    color: var(--ink);
+  }
+
+  .roulette-spin:disabled,
+  .roulette-clear:disabled,
+  .roulette-spot:disabled { opacity: 0.55; }
+
+  .roulette-history span.red { background: #8a5c66; color: #f4f7fa; }
+  .roulette-history span.black { background: #525d6f; color: #f4f7fa; }
+  .roulette-history span.zero { background: #6f7f78; color: #f4f7fa; }
+
+  @media (max-width: 760px) {
+    .roulette-top { grid-template-columns: 1fr; }
+    .roulette-outs { grid-template-columns: repeat(3, 1fr); }
+  }
+
   .book-actions button,
   .book-lev button {
     flex: 1;
@@ -1047,6 +1187,43 @@
           <button type="button" class="book-reset mines-reset">Reset to 10k</button>
         </div>
         <div class="mines-grid" id="mines-grid" role="grid" aria-label="Mines board"></div>
+      </div>
+    </div>
+  </div>
+  <div class="roulette" hidden>
+    <div class="roulette-card egg-card" role="dialog" aria-modal="true" aria-labelledby="roulette-title">
+      <div class="egg-head">
+        <h2 id="roulette-title">Roulette</h2>
+        <button type="button" class="egg-exit roulette-exit">Exit</button>
+      </div>
+      <p class="egg-note roulette-note">Simulated European wheel. Bank starts at $10,000.</p>
+      <div class="roulette-top">
+        <div>
+          <div class="book-equity-label">Bank</div>
+          <div class="book-equity" id="roulette-bank">$10,000</div>
+          <div class="book-delta" id="roulette-last">Place chips, then spin.</div>
+          <canvas class="roulette-wheel" width="640" height="640" aria-label="Roulette wheel"></canvas>
+        </div>
+        <div>
+          <span class="mines-label">Chip</span>
+          <div class="plinko-row roulette-chips">
+            <button type="button" data-chip="1">$1</button>
+            <button type="button" data-chip="5">$5</button>
+            <button type="button" data-chip="10">$10</button>
+            <button type="button" data-chip="25">$25</button>
+            <button type="button" data-chip="100">$100</button>
+          </div>
+          <span class="mines-label">Table</span>
+          <div class="roulette-board" id="roulette-board"></div>
+          <div class="roulette-dozens" id="roulette-dozens"></div>
+          <div class="roulette-outs" id="roulette-outs"></div>
+          <div class="roulette-actions">
+            <button type="button" class="roulette-spin">Spin</button>
+            <button type="button" class="roulette-clear">Clear</button>
+          </div>
+          <button type="button" class="book-reset roulette-reset">Reset to 10k</button>
+          <div class="plinko-history roulette-history" id="roulette-history"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -3017,6 +3194,7 @@
 
     function closeMines() {
       if (minesEl.hidden) return;
+      if (typeof closeRoulette === "function") closeRoulette();
       if (minesRound && !minesRound.done) {
         if (gemsFound() > 0) cashoutMines();
         else {
@@ -3038,30 +3216,447 @@
       minesGrid.append(button);
       mineTiles.push(button);
     }
+    let rouletteTaps = 0;
+
     document.querySelectorAll(".mines-bets button").forEach((button) => {
       button.addEventListener("click", () => {
         if (minesRound && !minesRound.done) return;
+        if (button.dataset.bet === "10") rouletteTaps += 1;
+        else rouletteTaps = 0;
         mines.bet = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
         minesRound = null;
         saveMines();
         renderMines();
+        if (rouletteTaps >= 5) {
+          rouletteTaps = 0;
+          openRoulette();
+        }
       });
     });
     document.querySelectorAll(".mines-presets button").forEach((button) => {
-      button.addEventListener("click", () => setMineCount(Number(button.dataset.mines)));
+      button.addEventListener("click", () => { rouletteTaps = 0; setMineCount(Number(button.dataset.mines)); });
     });
-    document.querySelector(".mines-minus").addEventListener("click", () => setMineCount(mines.count - 1));
-    document.querySelector(".mines-plus").addEventListener("click", () => setMineCount(mines.count + 1));
+    document.querySelector(".mines-minus").addEventListener("click", () => { rouletteTaps = 0; setMineCount(mines.count - 1); });
+    document.querySelector(".mines-plus").addEventListener("click", () => { rouletteTaps = 0; setMineCount(mines.count + 1); });
     minesPlay.addEventListener("click", () => {
+      rouletteTaps = 0;
       if (minesRound && !minesRound.done) cashoutMines();
       else startMines();
     });
-    minesRandom.addEventListener("click", randomMine);
-    document.querySelector(".mines-reset").addEventListener("click", resetMines);
-    minesExit.addEventListener("click", closeMines);
+    minesRandom.addEventListener("click", () => { rouletteTaps = 0; randomMine(); });
+    document.querySelector(".mines-reset").addEventListener("click", () => { rouletteTaps = 0; resetMines(); });
+    minesExit.addEventListener("click", () => {
+      if (!document.querySelector(".roulette").hidden) return;
+      rouletteTaps = 0;
+      closeMines();
+    });
+
+    const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+    const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+    const rouletteEl = document.querySelector(".roulette");
+    const rouletteExit = document.querySelector(".roulette-exit");
+    const rouletteNote = document.querySelector(".roulette-note");
+    const rouletteBank = document.querySelector("#roulette-bank");
+    const rouletteLast = document.querySelector("#roulette-last");
+    const rouletteCanvas = document.querySelector(".roulette-wheel");
+    const rouletteCtx = rouletteCanvas.getContext("2d");
+    const rouletteSpin = document.querySelector(".roulette-spin");
+    const rouletteClear = document.querySelector(".roulette-clear");
+    const rouletteHistory = document.querySelector("#roulette-history");
+    const rouletteStore = {
+      key: "bcaa-roulette",
+      memory: null,
+      cookiesWork: true,
+      load() {
+        const row = document.cookie.split("; ").find((part) => part.startsWith(`${this.key}=`));
+        if (!row) return this.memory;
+        try {
+          return JSON.parse(decodeURIComponent(row.slice(this.key.length + 1)));
+        } catch (e) {
+          return this.memory;
+        }
+      },
+      save(state) {
+        const value = encodeURIComponent(JSON.stringify(state));
+        document.cookie = `${this.key}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
+        if (!document.cookie.includes(`${this.key}=`)) {
+          this.cookiesWork = false;
+          this.memory = state;
+          return;
+        }
+        this.cookiesWork = true;
+      }
+    };
+    let roulette = { bank: 10000, chip: 10 };
+    let rouletteBets = new Map();
+    let rouletteSpinning = false;
+    let rouletteResult = null;
+    let roulettePending = null;
+    let wheelAngle = -Math.PI / 2;
+    let ballAngle = -Math.PI / 2;
+    let rouletteFrame = 0;
+    const rouletteHits = [];
+
+    function rouletteMoney(n) {
+      const cents = Math.round(n * 100) / 100;
+      const sign = cents < 0 ? "-" : "";
+      const abs = Math.abs(cents);
+      const digits = Math.abs(abs - Math.round(abs)) < 0.001 ? 0 : 2;
+      return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+    }
+
+    function pocketColor(n) {
+      if (n === 0) return "#6f7f78";
+      return REDS.has(n) ? "#8a5c66" : "#525d6f";
+    }
+
+    function stakeTotal() {
+      let sum = 0;
+      rouletteBets.forEach((amount) => { sum += amount; });
+      return Math.round(sum * 100) / 100;
+    }
+
+    function betPays(spot, result) {
+      if (spot.startsWith("n")) return Number(spot.slice(1)) === result;
+      if (result === 0) return false;
+      if (spot === "red") return REDS.has(result);
+      if (spot === "black") return !REDS.has(result);
+      if (spot === "odd") return result % 2 === 1;
+      if (spot === "even") return result % 2 === 0;
+      if (spot === "low") return result <= 18;
+      if (spot === "high") return result >= 19;
+      if (spot === "d1") return result <= 12;
+      if (spot === "d2") return result >= 13 && result <= 24;
+      if (spot === "d3") return result >= 25;
+      if (spot === "c1") return result % 3 === 1;
+      if (spot === "c2") return result % 3 === 2;
+      if (spot === "c3") return result % 3 === 0;
+      return false;
+    }
+
+    function betReturn(spot) {
+      if (spot.startsWith("n")) return 36;
+      if (spot.startsWith("d") || spot.startsWith("c")) return 3;
+      return 2;
+    }
+
+    function saveRoulette() {
+      rouletteStore.save({
+        bank: Math.round(roulette.bank * 100) / 100,
+        chip: roulette.chip
+      });
+      rouletteNote.textContent = rouletteStore.cookiesWork ? "Saved in this browser." : "Session only.";
+    }
+
+    function loadRoulette() {
+      const saved = rouletteStore.load();
+      if (!saved || !Number.isFinite(saved.bank)) return;
+      roulette.bank = Math.max(0, saved.bank);
+      if ([1, 5, 10, 25, 100].includes(saved.chip)) roulette.chip = saved.chip;
+    }
+
+    function fitRoulette() {
+      if (rouletteSpinning) return;
+      const rect = rouletteCanvas.getBoundingClientRect();
+      if (rect.width < 40) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const size = Math.round(rect.width * dpr);
+      if (rouletteCanvas.width !== size || rouletteCanvas.height !== size) {
+        rouletteCanvas.width = size;
+        rouletteCanvas.height = size;
+      }
+    }
+
+    function drawRoulette() {
+      fitRoulette();
+      const ctx = rouletteCtx;
+      const size = rouletteCanvas.width;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size * 0.44;
+      const slice = Math.PI * 2 / WHEEL.length;
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = "#c9d3de";
+      ctx.fillRect(0, 0, size, size);
+      WHEEL.forEach((n, i) => {
+        const mid = wheelAngle + i * slice;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, mid - slice / 2, mid + slice / 2);
+        ctx.closePath();
+        ctx.fillStyle = pocketColor(n);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(mid);
+        ctx.fillStyle = "#f4f7fa";
+        ctx.font = `700 ${Math.max(10, radius * 0.075)}px Jost, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        if (Math.sin(mid) > 0.15) {
+          ctx.rotate(Math.PI);
+          ctx.fillText(String(n), -radius * 0.78, 0);
+        } else ctx.fillText(String(n), radius * 0.78, 0);
+        ctx.restore();
+      });
+      ctx.strokeStyle = "#ebf0f4";
+      ctx.lineWidth = Math.max(4, radius * 0.035);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#dfe6ed";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#525d6f";
+      ctx.font = `700 ${radius * 0.16}px Jost, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(rouletteResult == null ? "•" : String(rouletteResult), cx, cy);
+      const bx = cx + Math.cos(ballAngle) * radius * 0.58;
+      const by = cy + Math.sin(ballAngle) * radius * 0.58;
+      ctx.fillStyle = "#2e364328";
+      ctx.beginPath();
+      ctx.ellipse(bx + 2, by + 3, radius * 0.04, radius * 0.022, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const gloss = ctx.createRadialGradient(bx - radius * 0.02, by - radius * 0.02, 1, bx, by, radius * 0.05);
+      gloss.addColorStop(0, "#ffffff");
+      gloss.addColorStop(1, "#c5d0dc");
+      ctx.fillStyle = gloss;
+      ctx.beginPath();
+      ctx.arc(bx, by, radius * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ebf0f4";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - radius + 8);
+      ctx.lineTo(cx - 9, cy - radius - 14);
+      ctx.lineTo(cx + 9, cy - radius - 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function renderRoulette() {
+      rouletteBank.textContent = rouletteMoney(roulette.bank);
+      const stake = stakeTotal();
+      rouletteSpin.disabled = rouletteSpinning || stake < 1;
+      rouletteSpin.textContent = rouletteSpinning ? "Spinning" : stake ? `Spin · ${rouletteMoney(stake)}` : "Spin";
+      rouletteClear.disabled = rouletteSpinning || stake < 1;
+      document.querySelectorAll(".roulette-chips button").forEach((button) => {
+        button.disabled = rouletteSpinning;
+        button.setAttribute("aria-pressed", Number(button.dataset.chip) === roulette.chip ? "true" : "false");
+      });
+      document.querySelectorAll(".roulette-spot").forEach((button) => {
+        const amount = rouletteBets.get(button.dataset.spot) || 0;
+        button.disabled = rouletteSpinning;
+        const hit = rouletteResult != null && betPays(button.dataset.spot, rouletteResult);
+        button.classList.toggle("lit", hit);
+        let badge = button.querySelector(".chip");
+        if (!amount) {
+          if (badge) badge.remove();
+          return;
+        }
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "chip";
+          button.append(badge);
+        }
+        badge.textContent = amount >= 1000 ? `${Math.round(amount / 100) / 10}k` : String(Math.round(amount));
+      });
+      rouletteHistory.replaceChildren(...rouletteHits.slice(0, 12).map((n) => {
+        const chip = document.createElement("span");
+        chip.textContent = String(n);
+        chip.className = n === 0 ? "zero" : REDS.has(n) ? "red" : "black";
+        return chip;
+      }));
+    }
+
+    function placeChip(spot) {
+      if (rouletteSpinning) return;
+      if (roulette.chip > roulette.bank + 0.001) {
+        rouletteLast.textContent = "Not enough in the bank.";
+        rouletteLast.classList.add("down");
+        rouletteLast.classList.remove("up");
+        return;
+      }
+      roulette.bank = Math.round((roulette.bank - roulette.chip) * 100) / 100;
+      rouletteBets.set(spot, Math.round(((rouletteBets.get(spot) || 0) + roulette.chip) * 100) / 100);
+      rouletteLast.textContent = `${rouletteMoney(stakeTotal())} on the table.`;
+      rouletteLast.classList.remove("up", "down");
+      renderRoulette();
+    }
+
+    function removeChip(spot) {
+      if (rouletteSpinning || !rouletteBets.has(spot)) return;
+      const amount = rouletteBets.get(spot);
+      const back = Math.min(amount, roulette.chip);
+      rouletteBets.set(spot, Math.round((amount - back) * 100) / 100);
+      if (rouletteBets.get(spot) <= 0) rouletteBets.delete(spot);
+      roulette.bank = Math.round((roulette.bank + back) * 100) / 100;
+      rouletteLast.textContent = stakeTotal() ? `${rouletteMoney(stakeTotal())} on the table.` : "Place chips, then spin.";
+      renderRoulette();
+    }
+
+    function clearRouletteBets() {
+      if (rouletteSpinning) return;
+      roulette.bank = Math.round((roulette.bank + stakeTotal()) * 100) / 100;
+      rouletteBets.clear();
+      rouletteLast.textContent = "Chips returned.";
+      rouletteLast.classList.remove("up", "down");
+      renderRoulette();
+    }
+
+    function finishSpin(result) {
+      rouletteSpinning = false;
+      roulettePending = null;
+      let returned = 0;
+      rouletteBets.forEach((amount, spot) => {
+        if (betPays(spot, result)) returned += amount * betReturn(spot);
+      });
+      returned = Math.round(returned * 100) / 100;
+      const staked = stakeTotal();
+      roulette.bank = Math.round((roulette.bank + returned) * 100) / 100;
+      rouletteBets.clear();
+      rouletteResult = result;
+      rouletteHits.unshift(result);
+      rouletteHits.splice(12);
+      const index = WHEEL.indexOf(result);
+      wheelAngle = -Math.PI / 2 - index * (Math.PI * 2 / WHEEL.length);
+      ballAngle = -Math.PI / 2;
+      const net = Math.round((returned - staked) * 100) / 100;
+      const label = result === 0 ? "0" : `${result} ${REDS.has(result) ? "red" : "black"}`;
+      rouletteLast.textContent = `${label} · ${net >= 0 ? "+" : "−"}${rouletteMoney(Math.abs(net))}`;
+      rouletteLast.classList.toggle("up", net > 0);
+      rouletteLast.classList.toggle("down", net <= 0);
+      rouletteBank.classList.remove("up", "down");
+      void rouletteBank.offsetWidth;
+      rouletteBank.classList.add(net > 0 ? "up" : "down");
+      saveRoulette();
+      renderRoulette();
+      drawRoulette();
+    }
+
+    function spinRoulette() {
+      if (rouletteSpinning || stakeTotal() < 1) return;
+      const result = Math.floor(Math.random() * 37);
+      roulettePending = result;
+      rouletteSpinning = true;
+      rouletteResult = null;
+      saveRoulette();
+      renderRoulette();
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        finishSpin(result);
+        return;
+      }
+      const index = WHEEL.indexOf(result);
+      const slice = Math.PI * 2 / WHEEL.length;
+      const turns = 5 + Math.random() * 2;
+      const start = wheelAngle;
+      const end = -Math.PI / 2 - index * slice - turns * Math.PI * 2;
+      const startBall = ballAngle;
+      const t0 = performance.now();
+      const dur = 3400;
+      function frame(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const ease = 1 - (1 - p) ** 3;
+        wheelAngle = start + (end - start) * ease;
+        const travel = startBall - turns * Math.PI * 7 * (1 - ease);
+        ballAngle = p < 0.78 ? travel : travel + (-Math.PI / 2 - travel) * ((p - 0.78) / 0.22);
+        drawRoulette();
+        if (p < 1) rouletteFrame = requestAnimationFrame(frame);
+        else finishSpin(result);
+      }
+      cancelAnimationFrame(rouletteFrame);
+      rouletteFrame = requestAnimationFrame(frame);
+    }
+
+    function resetRoulette() {
+      if (rouletteSpinning) return;
+      rouletteBets.clear();
+      roulette.bank = 10000;
+      rouletteResult = null;
+      rouletteLast.textContent = "Reset to $10,000.";
+      rouletteLast.classList.remove("up", "down");
+      saveRoulette();
+      renderRoulette();
+      drawRoulette();
+    }
+
+    function openRoulette() {
+      if (!rouletteEl.hidden) return;
+      loadRoulette();
+      rouletteEl.hidden = false;
+      rouletteNote.textContent = rouletteStore.cookiesWork ? "Saved in this browser." : "Session only.";
+      renderRoulette();
+      drawRoulette();
+      rouletteExit.focus();
+    }
+
+    function closeRoulette() {
+      if (rouletteEl.hidden) return;
+      if (rouletteSpinning && roulettePending != null) {
+        cancelAnimationFrame(rouletteFrame);
+        finishSpin(roulettePending);
+      }
+      if (!rouletteSpinning && stakeTotal() > 0) {
+        roulette.bank = Math.round((roulette.bank + stakeTotal()) * 100) / 100;
+        rouletteBets.clear();
+        saveRoulette();
+      }
+      rouletteEl.hidden = true;
+      if (!minesEl.hidden) minesExit.focus();
+    }
+
+    function addSpot(parent, spot, label, className) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `roulette-spot${className ? ` ${className}` : ""}`;
+      button.dataset.spot = spot;
+      button.textContent = label;
+      button.addEventListener("click", () => placeChip(spot));
+      button.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        removeChip(spot);
+      });
+      parent.append(button);
+    }
+
+    const rouletteBoard = document.querySelector("#roulette-board");
+    addSpot(rouletteBoard, "n0", "0", "zero");
+    document.querySelector("#roulette-board .zero").style.gridColumn = "1 / -1";
+    for (let n = 1; n <= 36; n += 1) addSpot(rouletteBoard, `n${n}`, String(n), REDS.has(n) ? "red" : "black");
+    addSpot(document.querySelector("#roulette-dozens"), "d1", "1st 12");
+    addSpot(document.querySelector("#roulette-dozens"), "d2", "2nd 12");
+    addSpot(document.querySelector("#roulette-dozens"), "d3", "3rd 12");
+    [
+      ["low", "1–18"],
+      ["even", "Even"],
+      ["red", "Red", "fill-red"],
+      ["black", "Black", "fill-black"],
+      ["odd", "Odd"],
+      ["high", "19–36"]
+    ].forEach(([spot, label, className]) => addSpot(document.querySelector("#roulette-outs"), spot, label, className));
+    addSpot(rouletteBoard, "c1", "2:1");
+    addSpot(rouletteBoard, "c2", "2:1");
+    addSpot(rouletteBoard, "c3", "2:1");
+    document.querySelectorAll(".roulette-chips button").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (rouletteSpinning) return;
+        roulette.chip = Number(button.dataset.chip);
+        saveRoulette();
+        renderRoulette();
+      });
+    });
+    rouletteSpin.addEventListener("click", spinRoulette);
+    rouletteClear.addEventListener("click", clearRouletteBets);
+    document.querySelector(".roulette-reset").addEventListener("click", resetRoulette);
+    rouletteExit.addEventListener("click", closeRoulette);
 
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      if (!rouletteEl.hidden) {
+        closeRoulette();
+        return;
+      }
       if (!minesEl.hidden) {
         closeMines();
         return;
