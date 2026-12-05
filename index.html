@@ -629,6 +629,178 @@
   .plinko-drop:hover,
   .plinko-row button:hover { opacity: 0.78; }
 
+  .mines {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: #d3dce6d6;
+    backdrop-filter: blur(8px);
+  }
+
+  .mines[hidden] { display: none; }
+
+  .mines-card {
+    width: min(880px, 100%);
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+  }
+
+  .mines-layout {
+    display: grid;
+    grid-template-columns: minmax(210px, 250px) 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .mines-mult {
+    margin: 0 0 4px;
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+  }
+
+  .mines-mult.pop { animation: equity-pop 0.35s ease; }
+
+  .mines-label {
+    display: block;
+    margin: 12px 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.62;
+  }
+
+  .mines-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mines-step strong {
+    flex: 1;
+    text-align: center;
+    font-size: 20px;
+  }
+
+  .mines-step button,
+  .mines-random {
+    border: 0;
+    background: var(--frame);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .mines-step button { padding: 8px 14px; }
+
+  .mines-presets { margin-top: 8px; }
+
+  .mines-play,
+  .mines-random {
+    width: 100%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .mines-play {
+    margin-top: 14px;
+    border: 0;
+    background: #525d6f;
+    color: #f4f7fa;
+    font: inherit;
+    font-weight: 700;
+    border-radius: 999px;
+    padding: 14px 8px;
+    cursor: pointer;
+  }
+
+  .mines-random { margin-top: 8px; padding: 10px 8px; }
+
+  .mines-play:disabled,
+  .mines-random:disabled,
+  .mines-step button:disabled { opacity: 0.45; cursor: default; }
+
+  .mines-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    padding: 10px;
+    border-radius: 24px;
+    background: #c9d3de;
+    box-shadow: inset 0 2px 12px #2e364322;
+  }
+
+  .mine-tile {
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: 16px;
+    background: #ebf0f4;
+    color: #525d6f;
+    box-shadow: 0 6px 0 #c5d0dc;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    touch-action: manipulation;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s ease;
+  }
+
+  .mine-tile svg { width: 48%; height: 48%; }
+
+  .mine-tile:hover:not(:disabled) { transform: translateY(-2px); }
+
+  .mine-tile:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #c5d0dc;
+  }
+
+  .mine-tile:disabled { cursor: default; }
+
+  .mine-tile.gem {
+    background: #f7f9fb;
+    box-shadow: inset 0 0 0 2px #525d6f, 0 6px 0 #c5d0dc;
+    animation: gem-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .mine-tile.bomb {
+    background: #525d6f;
+    box-shadow: 0 6px 0 #3f4c5e;
+  }
+
+  .mine-tile.bomb.hit { animation: mine-shake 0.42s ease; }
+
+  .mine-tile.rest { opacity: 0.5; }
+
+  @keyframes gem-pop {
+    from { transform: scale(0.82); }
+    to { transform: scale(1); }
+  }
+
+  @keyframes mine-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  @media (max-width: 760px) {
+    .mines-layout { grid-template-columns: 1fr; }
+    .mines-grid { order: -1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mine-tile.gem,
+    .mine-tile.bomb.hit,
+    .mines-mult.pop { animation: none; }
+  }
+
   .book-actions button,
   .book-lev button {
     flex: 1;
@@ -833,6 +1005,49 @@
         <button type="button" data-speed="fast">Fast</button>
       </div></div>
       <button type="button" class="book-reset plinko-reset">Reset to 10k</button>
+    </div>
+  </div>
+  <div class="mines" hidden>
+    <div class="mines-card egg-card" role="dialog" aria-modal="true" aria-labelledby="mines-title">
+      <div class="egg-head">
+        <h2 id="mines-title">Mines</h2>
+        <button type="button" class="egg-exit mines-exit">Exit</button>
+      </div>
+      <p class="egg-note mines-note">Simulated. Bank starts at $10,000.</p>
+      <div class="mines-layout">
+        <div>
+          <div class="book-equity-label">Bank</div>
+          <div class="book-equity" id="mines-bank">$10,000</div>
+          <div class="book-equity-label">Multiplier</div>
+          <div class="mines-mult" id="mines-mult">1.03×</div>
+          <div class="book-delta" id="mines-last">Pick mines, then bet.</div>
+          <span class="mines-label">Bet</span>
+          <div class="plinko-row mines-bets">
+            <button type="button" data-bet="10">$10</button>
+            <button type="button" data-bet="100">$100</button>
+            <button type="button" data-bet="500">$500</button>
+            <button type="button" data-bet="1000">$1k</button>
+            <button type="button" data-bet="max">Max</button>
+          </div>
+          <span class="mines-label">Mines</span>
+          <div class="mines-step">
+            <button type="button" class="mines-minus" aria-label="Fewer mines">−</button>
+            <strong id="mines-count">3</strong>
+            <button type="button" class="mines-plus" aria-label="More mines">+</button>
+          </div>
+          <div class="plinko-row mines-presets">
+            <button type="button" data-mines="1">1</button>
+            <button type="button" data-mines="3">3</button>
+            <button type="button" data-mines="5">5</button>
+            <button type="button" data-mines="10">10</button>
+            <button type="button" data-mines="24">24</button>
+          </div>
+          <button type="button" class="mines-play">Bet</button>
+          <button type="button" class="mines-random" disabled>Random</button>
+          <button type="button" class="book-reset mines-reset">Reset to 10k</button>
+        </div>
+        <div class="mines-grid" id="mines-grid" role="grid" aria-label="Mines board"></div>
+      </div>
     </div>
   </div>
   <script>
@@ -2401,6 +2616,11 @@
 
     function plinkoLoop(now) {
       if (plinkoEl.hidden) return;
+      if (!document.querySelector(".mines").hidden) {
+        plinkoLastTime = now;
+        plinkoFrame = requestAnimationFrame(plinkoLoop);
+        return;
+      }
       const dt = Math.min(0.032, plinkoLastTime ? (now - plinkoLastTime) / 1000 : 0.016);
       plinkoLastTime = now;
       if (plinkoAuto) {
@@ -2489,6 +2709,7 @@
 
     function closePlinko(resume = true) {
       if (plinkoEl.hidden) return;
+      if (typeof closeMines === "function") closeMines();
       stopAuto();
       plinkoEl.hidden = true;
       cancelAnimationFrame(plinkoFrame);
@@ -2502,9 +2723,13 @@
       }
     }
 
+    let extremeTaps = 0;
+
     document.querySelectorAll(".plinko-row button").forEach((button) => {
       button.addEventListener("click", () => {
         if ((button.dataset.risk || button.dataset.rows) && liveBalls()) return;
+        if (button.dataset.risk === "extreme") extremeTaps += 1;
+        else extremeTaps = 0;
         if (button.dataset.risk) plinko.risk = button.dataset.risk;
         if (button.dataset.rows) plinko.rows = Number(button.dataset.rows);
         if (button.dataset.bet) plinko.bet = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
@@ -2512,21 +2737,335 @@
         if (button.dataset.speed) plinko.speed = button.dataset.speed;
         savePlinko();
         renderPlinko();
+        if (extremeTaps >= 3) {
+          extremeTaps = 0;
+          openMines();
+        }
       });
     });
-    plinkoDrop.addEventListener("click", dropPlinko);
+    plinkoDrop.addEventListener("click", () => { extremeTaps = 0; dropPlinko(); });
     plinkoAutoBtn.addEventListener("click", () => {
+      extremeTaps = 0;
       plinkoAuto = !plinkoAuto;
       plinkoAutoAcc = 0;
       plinkoAutoBtn.setAttribute("aria-pressed", plinkoAuto ? "true" : "false");
       plinkoAutoBtn.textContent = plinkoAuto ? "Stop" : "Auto";
       if (plinkoAuto) dropPlinko();
     });
-    plinkoReset.addEventListener("click", resetPlinko);
-    plinkoExit.addEventListener("click", () => closePlinko(true));
+    plinkoReset.addEventListener("click", () => { extremeTaps = 0; resetPlinko(); });
+    plinkoExit.addEventListener("click", () => {
+      if (!document.querySelector(".mines").hidden) return;
+      extremeTaps = 0;
+      closePlinko(true);
+    });
+
+    const minesEl = document.querySelector(".mines");
+    const minesExit = document.querySelector(".mines-exit");
+    const minesNote = document.querySelector(".mines-note");
+    const minesBank = document.querySelector("#mines-bank");
+    const minesMult = document.querySelector("#mines-mult");
+    const minesLast = document.querySelector("#mines-last");
+    const minesCount = document.querySelector("#mines-count");
+    const minesGrid = document.querySelector("#mines-grid");
+    const minesPlay = document.querySelector(".mines-play");
+    const minesRandom = document.querySelector(".mines-random");
+    const minesStore = {
+      key: "bcaa-mines",
+      memory: null,
+      cookiesWork: true,
+      load() {
+        const row = document.cookie.split("; ").find((part) => part.startsWith(`${this.key}=`));
+        if (!row) return this.memory;
+        try {
+          return JSON.parse(decodeURIComponent(row.slice(this.key.length + 1)));
+        } catch (e) {
+          return this.memory;
+        }
+      },
+      save(state) {
+        const value = encodeURIComponent(JSON.stringify(state));
+        document.cookie = `${this.key}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
+        if (!document.cookie.includes(`${this.key}=`)) {
+          this.cookiesWork = false;
+          this.memory = state;
+          return;
+        }
+        this.cookiesWork = true;
+      }
+    };
+    let mines = { bank: 10000, bet: 100, count: 3 };
+    let minesRound = null;
+    const mineTiles = [];
+
+    function minesMoney(n) {
+      const cents = Math.round(n * 100) / 100;
+      const sign = cents < 0 ? "-" : "";
+      const abs = Math.abs(cents);
+      const digits = Math.abs(abs - Math.round(abs)) < 0.001 ? 0 : 2;
+      return `${sign}$${abs.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+    }
+
+    function minesMultiplier(count, gems) {
+      let mult = 1;
+      for (let i = 0; i < gems; i += 1) mult *= (25 - i) / (25 - count - i);
+      return Math.round(mult * 0.99 * 100) / 100;
+    }
+
+    function formatMinesMult(n) {
+      if (!Number.isFinite(n)) return "0.00";
+      if (n >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+      if (n >= 100) return n.toFixed(1);
+      return n.toFixed(2);
+    }
+
+    function minesBet() {
+      if (mines.bet === "max") return Math.max(0, Math.floor(mines.bank));
+      return mines.bet;
+    }
+
+    function gemsFound() {
+      if (!minesRound) return 0;
+      let n = 0;
+      minesRound.revealed.forEach((index) => { if (!minesRound.mines.has(index)) n += 1; });
+      return n;
+    }
+
+    function gemIcon() {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 9.2 12 21.5 4 9.2Z" fill="none" stroke="#525d6f" stroke-width="1.7" stroke-linejoin="round"/><path d="M4 9.2h16M8.2 9.2 12 2.5 15.8 9.2M8.2 9.2 12 21.5 15.8 9.2" fill="none" stroke="#525d6f" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+    }
+
+    function mineIcon() {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 5.4 16.2 3" fill="none" stroke="#f4f7fa" stroke-width="1.8" stroke-linecap="round"/><circle cx="17.1" cy="2.5" r="1.25" fill="#f4f7fa"/><path d="M12 6.1v2.3" fill="none" stroke="#f4f7fa" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="14.4" r="6.2" fill="#f4f7fa"/></svg>`;
+    }
+
+    function saveMines() {
+      minesStore.save({
+        bank: Math.round(mines.bank * 100) / 100,
+        bet: mines.bet,
+        count: mines.count
+      });
+      minesNote.textContent = minesStore.cookiesWork ? "Saved in this browser." : "Session only.";
+    }
+
+    function loadMines() {
+      const saved = minesStore.load();
+      if (!saved || !Number.isFinite(saved.bank)) return;
+      mines.bank = Math.max(0, saved.bank);
+      if ([10, 100, 500, 1000, "max"].includes(saved.bet)) mines.bet = saved.bet;
+      if (Number.isInteger(saved.count) && saved.count >= 1 && saved.count <= 24) mines.count = saved.count;
+    }
+
+    function flashMines(up) {
+      minesBank.classList.remove("up", "down");
+      void minesBank.offsetWidth;
+      minesBank.classList.add(up ? "up" : "down");
+    }
+
+    function paintMinesTile(button, index) {
+      button.className = "mine-tile";
+      button.innerHTML = "";
+      const open = minesRound && (minesRound.revealed.has(index) || minesRound.done);
+      button.disabled = !minesRound || minesRound.done || minesRound.revealed.has(index);
+      if (!open) {
+        button.setAttribute("aria-label", `Tile ${index + 1}`);
+        return;
+      }
+      const mine = minesRound.mines.has(index);
+      const picked = minesRound.revealed.has(index);
+      button.classList.add(mine ? "bomb" : "gem");
+      if (mine && picked) button.classList.add("hit");
+      if (!picked) button.classList.add("rest");
+      button.innerHTML = mine ? mineIcon() : gemIcon();
+      button.setAttribute("aria-label", mine ? "Mine" : "Gem");
+    }
+
+    function renderMines() {
+      const active = minesRound && !minesRound.done;
+      const gems = active ? gemsFound() : 0;
+      const shown = minesRound && minesRound.cashed
+        ? minesRound.mult
+        : minesRound && minesRound.done
+          ? 0
+          : active
+            ? (gems ? minesMultiplier(mines.count, gems) : 1)
+            : minesMultiplier(mines.count, 1);
+      minesBank.textContent = minesMoney(mines.bank);
+      minesCount.textContent = String(mines.count);
+      minesMult.textContent = `${formatMinesMult(shown)}×`;
+      if (active && gems) {
+        const next = minesMultiplier(mines.count, gems + 1);
+        minesLast.textContent = `${gems} gem${gems === 1 ? "" : "s"} · next ${formatMinesMult(next)}×`;
+      } else if (!minesRound) {
+        minesLast.textContent = `${mines.count} mines · first gem ${formatMinesMult(minesMultiplier(mines.count, 1))}×`;
+      }
+      const bet = minesBet();
+      const broke = bet < 1 || bet > mines.bank;
+      minesPlay.disabled = active ? gems < 1 : broke;
+      minesPlay.textContent = active
+        ? (gems ? `Cash out · ${minesMoney(minesRound.bet * minesMultiplier(mines.count, gems))}` : "Pick a tile")
+        : `Bet · ${minesMoney(bet)}`;
+      minesRandom.disabled = !active;
+      document.querySelectorAll(".mines-bets button, .mines-presets button, .mines-minus, .mines-plus").forEach((button) => {
+        button.disabled = Boolean(active);
+        const betValue = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
+        const preset = Number(button.dataset.mines);
+        const on = (button.dataset.bet && betValue === mines.bet) || (button.dataset.mines && preset === mines.count);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      mineTiles.forEach(paintMinesTile);
+    }
+
+    function startMines() {
+      if (minesRound && !minesRound.done) return;
+      const bet = minesBet();
+      if (bet < 1 || bet > mines.bank) {
+        minesLast.textContent = "Not enough in the bank.";
+        minesLast.classList.add("down");
+        minesLast.classList.remove("up");
+        return;
+      }
+      mines.bank = Math.round((mines.bank - bet) * 100) / 100;
+      const spots = new Set();
+      while (spots.size < mines.count) spots.add(Math.floor(Math.random() * 25));
+      minesRound = { bet, mines: spots, revealed: new Set(), done: false, cashed: false, mult: 1 };
+      minesLast.textContent = "Pick a tile.";
+      minesLast.classList.remove("up", "down");
+      saveMines();
+      renderMines();
+    }
+
+    function cashoutMines() {
+      if (!minesRound || minesRound.done) return;
+      const gems = gemsFound();
+      if (gems < 1) return;
+      const mult = minesMultiplier(mines.count, gems);
+      const win = Math.round(minesRound.bet * mult * 100) / 100;
+      mines.bank = Math.round((mines.bank + win) * 100) / 100;
+      minesRound.done = true;
+      minesRound.cashed = true;
+      minesRound.mult = mult;
+      minesLast.textContent = `${formatMinesMult(mult)}× · +${minesMoney(win)}`;
+      minesLast.classList.add("up");
+      minesLast.classList.remove("down");
+      flashMines(true);
+      minesMult.classList.remove("pop");
+      void minesMult.offsetWidth;
+      minesMult.classList.add("pop");
+      saveMines();
+      renderMines();
+    }
+
+    function pickTile(index) {
+      if (!minesRound || minesRound.done || minesRound.revealed.has(index)) return;
+      minesRound.revealed.add(index);
+      if (minesRound.mines.has(index)) {
+        minesRound.done = true;
+        minesLast.textContent = `Mine · −${minesMoney(minesRound.bet)}`;
+        minesLast.classList.add("down");
+        minesLast.classList.remove("up");
+        flashMines(false);
+        saveMines();
+        renderMines();
+        return;
+      }
+      const gems = gemsFound();
+      minesMult.classList.remove("pop");
+      void minesMult.offsetWidth;
+      minesMult.classList.add("pop");
+      if (gems >= 25 - mines.count) {
+        cashoutMines();
+        return;
+      }
+      minesLast.classList.add("up");
+      minesLast.classList.remove("down");
+      renderMines();
+    }
+
+    function randomMine() {
+      if (!minesRound || minesRound.done) return;
+      const open = [];
+      for (let i = 0; i < 25; i += 1) if (!minesRound.revealed.has(i)) open.push(i);
+      if (!open.length) return;
+      pickTile(open[Math.floor(Math.random() * open.length)]);
+    }
+
+    function setMineCount(count) {
+      if (minesRound && !minesRound.done) return;
+      mines.count = Math.max(1, Math.min(24, count));
+      minesRound = null;
+      saveMines();
+      renderMines();
+    }
+
+    function resetMines() {
+      minesRound = null;
+      mines.bank = 10000;
+      saveMines();
+      renderMines();
+      minesLast.textContent = "Reset to $10,000.";
+      minesLast.classList.remove("up", "down");
+    }
+
+    function openMines() {
+      if (!minesEl.hidden) return;
+      loadMines();
+      minesEl.hidden = false;
+      minesNote.textContent = minesStore.cookiesWork ? "Saved in this browser." : "Session only.";
+      renderMines();
+      minesExit.focus();
+    }
+
+    function closeMines() {
+      if (minesEl.hidden) return;
+      if (minesRound && !minesRound.done) {
+        if (gemsFound() > 0) cashoutMines();
+        else {
+          mines.bank = Math.round((mines.bank + minesRound.bet) * 100) / 100;
+          minesRound = null;
+          saveMines();
+        }
+      }
+      minesEl.hidden = true;
+      if (!plinkoEl.hidden) plinkoExit.focus();
+    }
+
+    for (let i = 0; i < 25; i += 1) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mine-tile";
+      button.setAttribute("aria-label", `Tile ${i + 1}`);
+      button.addEventListener("click", () => pickTile(i));
+      minesGrid.append(button);
+      mineTiles.push(button);
+    }
+    document.querySelectorAll(".mines-bets button").forEach((button) => {
+      button.addEventListener("click", () => {
+        if (minesRound && !minesRound.done) return;
+        mines.bet = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
+        minesRound = null;
+        saveMines();
+        renderMines();
+      });
+    });
+    document.querySelectorAll(".mines-presets button").forEach((button) => {
+      button.addEventListener("click", () => setMineCount(Number(button.dataset.mines)));
+    });
+    document.querySelector(".mines-minus").addEventListener("click", () => setMineCount(mines.count - 1));
+    document.querySelector(".mines-plus").addEventListener("click", () => setMineCount(mines.count + 1));
+    minesPlay.addEventListener("click", () => {
+      if (minesRound && !minesRound.done) cashoutMines();
+      else startMines();
+    });
+    minesRandom.addEventListener("click", randomMine);
+    document.querySelector(".mines-reset").addEventListener("click", resetMines);
+    minesExit.addEventListener("click", closeMines);
 
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      if (!minesEl.hidden) {
+        closeMines();
+        return;
+      }
       if (!plinkoEl.hidden) {
         closePlinko(true);
         return;
