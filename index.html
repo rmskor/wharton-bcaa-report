@@ -497,29 +497,30 @@
   .plinko[hidden] { display: none; }
 
   .plinko-card {
-    width: min(560px, 100%);
-    max-height: calc(100vh - 32px);
+    width: min(920px, 100%);
+    max-height: calc(100vh - 16px);
     overflow: auto;
   }
 
   .plinko-card .book-equity { font-size: 42px; }
 
-  .plinko-drop { margin: 0 0 10px; }
+  .plinko-actions {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
 
   .plinko-board {
     display: block;
     width: 100%;
-    height: 200px;
+    height: min(64vh, 640px);
+    min-height: 420px;
     border-radius: 22px;
     background: #c9d3de;
     box-shadow: inset 0 2px 12px #2e364322;
   }
 
-  .plinko-bins {
-    display: flex;
-    gap: 3px;
-    margin-top: 8px;
-  }
+  .plinko-bins { display: none; }
 
   .plinko-bins span {
     flex: 1;
@@ -595,9 +596,8 @@
     color: #f4f7fa;
   }
 
-  .plinko-drop {
-    width: 100%;
-    margin: 0 0 10px;
+  .plinko-drop,
+  .plinko-auto {
     border: 0;
     background: #525d6f;
     color: #f4f7fa;
@@ -608,6 +608,19 @@
     border-radius: 999px;
     padding: 12px 8px;
     cursor: pointer;
+  }
+
+  .plinko-drop { flex: 1; }
+
+  .plinko-auto {
+    flex: 0 0 96px;
+    background: var(--frame);
+    color: var(--ink);
+  }
+
+  .plinko-auto[aria-pressed="true"] {
+    background: #525d6f;
+    color: #f4f7fa;
   }
 
   .plinko-drop:disabled,
@@ -783,8 +796,11 @@
       <div class="book-equity-label">Bank</div>
       <div class="book-equity" id="plinko-bank">$10,000</div>
       <div class="book-delta" id="plinko-last">Choose a mode, then drop.</div>
-      <button type="button" class="plinko-drop">Drop</button>
-      <canvas class="plinko-board" width="640" height="300" aria-label="Plinko board"></canvas>
+      <div class="plinko-actions">
+        <button type="button" class="plinko-drop">Drop</button>
+        <button type="button" class="plinko-auto" aria-pressed="false">Auto</button>
+      </div>
+      <canvas class="plinko-board" width="900" height="1100" aria-label="Plinko board"></canvas>
       <div class="plinko-bins" id="plinko-bins"></div>
       <div class="plinko-history" id="plinko-history"></div>
       <div class="plinko-select"><span>Risk</span><div class="plinko-row" data-group="risk">
@@ -795,8 +811,8 @@
       </div></div>
       <div class="plinko-select"><span>Rows</span><div class="plinko-row" data-group="rows">
         <button type="button" data-rows="8">8</button>
+        <button type="button" data-rows="10">10</button>
         <button type="button" data-rows="12">12</button>
-        <button type="button" data-rows="16">16</button>
       </div></div>
       <div class="plinko-select"><span>Bet</span><div class="plinko-row" data-group="bet">
         <button type="button" data-bet="10">$10</button>
@@ -995,7 +1011,7 @@
     }
 
     function closePuzzle() {
-      closeGolf();
+      if (!golf.hidden) closeGolf();
       egg.hidden = true;
       clientLabel.focus();
     }
@@ -1014,7 +1030,10 @@
         }
       });
     });
-    eggExit.addEventListener("click", closePuzzle);
+    eggExit.addEventListener("click", () => {
+      if (!document.querySelector(".golf").hidden) return;
+      closePuzzle();
+    });
 
     const golf = document.querySelector(".golf");
     const golfNote = document.querySelector(".golf-note");
@@ -1481,7 +1500,6 @@
     let holeTaps = 0;
 
     function closeGolf() {
-      closeBook();
       golf.hidden = true;
       aiming = false;
       aimCourse = null;
@@ -1536,7 +1554,10 @@
       aimOverlay = null;
       hideAim();
     });
-    golfExit.addEventListener("click", closeGolf);
+    golfExit.addEventListener("click", () => {
+      if (!document.querySelector(".book").hidden) return;
+      closeGolf();
+    });
     const bookEl = document.querySelector(".book");
     const bookNote = document.querySelector(".book-note");
     const bookExit = document.querySelector(".book-exit");
@@ -1946,7 +1967,10 @@
         renderBook();
       });
     });
-    bookExit.addEventListener("click", closeBook);
+    bookExit.addEventListener("click", () => {
+      if (!document.querySelector(".plinko").hidden) return;
+      closeBook();
+    });
 
     const plinkoEl = document.querySelector(".plinko");
     const plinkoExit = document.querySelector(".plinko-exit");
@@ -1958,6 +1982,7 @@
     const plinkoBins = document.querySelector("#plinko-bins");
     const plinkoHistory = document.querySelector("#plinko-history");
     const plinkoDrop = document.querySelector(".plinko-drop");
+    const plinkoAutoBtn = document.querySelector(".plinko-auto");
     const plinkoReset = document.querySelector(".plinko-reset");
     const plinkoStore = {
       key: "bcaa-plinko",
@@ -1986,34 +2011,40 @@
     let plinko = { bank: 10000, risk: "medium", rows: 12, bet: 100, count: 1, speed: "normal" };
     let plinkoBalls = [];
     let plinkoHits = [];
+    let plinkoAuto = false;
+    let plinkoAutoAcc = 0;
     let plinkoFrame = 0;
     let plinkoLastTime = 0;
     let plinkoLit = -1;
     let levTaps = 0;
 
-    function combination(n, k) {
-      let c = 1;
-      for (let i = 0; i < k; i += 1) c = c * (n - i) / (i + 1);
-      return c;
+    function plinkoWeights(rows) {
+      const tuned = {
+        8: [0.036, 0.083, 0.121, 0.139, 0.231, 0.125, 0.136, 0.074, 0.055],
+        10: [0.066, 0.055, 0.099, 0.097, 0.123, 0.148, 0.132, 0.087, 0.09, 0.043, 0.06],
+        12: [0.071, 0.033, 0.047, 0.095, 0.075, 0.107, 0.122, 0.123, 0.082, 0.071, 0.058, 0.04, 0.076]
+      };
+      const weights = tuned[rows] || tuned[12];
+      const sum = weights.reduce((a, b) => a + b, 0);
+      return weights.map((n) => n / sum);
     }
 
     function plinkoTable(rows, risk) {
       const shape = {
-        low: { edge: 8, mid: 0.5, power: 2.2 },
-        medium: { edge: 40, mid: 0.3, power: 3.2 },
-        high: { edge: 220, mid: 0.15, power: 4.2 },
-        extreme: { edge: 1200, mid: 0.05, power: 5.2 }
+        low: { edge: 6, mid: 0.5, power: 1.8 },
+        medium: { edge: 16, mid: 0.28, power: 2.5 },
+        high: { edge: 36, mid: 0.12, power: 3.2 },
+        extreme: { edge: 70, mid: 0.05, power: 3.8 }
       }[risk];
       const bins = rows + 1;
       const center = (bins - 1) / 2;
+      const weights = plinkoWeights(rows);
       const raw = [];
       for (let i = 0; i < bins; i += 1) {
         const dist = Math.abs(i - center) / center;
         raw.push(shape.mid + (shape.edge - shape.mid) * Math.pow(dist, shape.power));
       }
-      const total = 2 ** rows;
-      let ev = 0;
-      for (let i = 0; i < bins; i += 1) ev += (combination(rows, i) / total) * raw[i];
+      const ev = raw.reduce((sum, n, i) => sum + n * weights[i], 0);
       const scale = 0.97 / ev;
       return raw.map((n) => {
         const v = n * scale;
@@ -2051,28 +2082,28 @@
       if (!saved || !Number.isFinite(saved.bank)) return;
       plinko.bank = Math.max(0, saved.bank);
       if (["low", "medium", "high", "extreme"].includes(saved.risk)) plinko.risk = saved.risk;
-      if ([8, 12, 16].includes(saved.rows)) plinko.rows = saved.rows;
+      if ([8, 10, 12].includes(saved.rows)) plinko.rows = saved.rows;
+      if (saved.rows === 16) plinko.rows = 12;
       if ([10, 100, 500, 1000, "max"].includes(saved.bet)) plinko.bet = saved.bet;
       if ([1, 5, 10, 25].includes(saved.count)) plinko.count = saved.count;
       if (["slow", "normal", "fast"].includes(saved.speed)) plinko.speed = saved.speed;
     }
 
-    function plinkoBusy() {
-      return plinkoBalls.some((ball) => !ball.done);
+    function liveBalls() {
+      return plinkoBalls.filter((ball) => !ball.done).length;
+    }
+
+    function stopAuto(message) {
+      plinkoAuto = false;
+      plinkoAutoAcc = 0;
+      if (plinkoAutoBtn) {
+        plinkoAutoBtn.setAttribute("aria-pressed", "false");
+        plinkoAutoBtn.textContent = "Auto";
+      }
+      if (message) plinkoLast.textContent = message;
     }
 
     function renderPlinko() {
-      const mults = plinkoTable(plinko.rows, plinko.risk);
-      const hottest = Math.max(...mults);
-      plinkoBins.replaceChildren(...mults.map((mult, index) => {
-        const bin = document.createElement("span");
-        bin.textContent = formatMult(mult);
-        bin.style.background = "#d7e0ea";
-        bin.style.background = `color-mix(in srgb, #3f4c5e ${Math.round((mult / hottest) * 78)}%, #d7e0ea)`;
-        if (mult / hottest > 0.55) bin.classList.add("hot");
-        if (index === plinkoLit) bin.classList.add("lit");
-        return bin;
-      }));
       plinkoHistory.replaceChildren(...plinkoHits.slice(0, 14).map((hit) => {
         const chip = document.createElement("span");
         chip.textContent = `${formatMult(hit.mult)}×`;
@@ -2082,12 +2113,14 @@
       plinkoBank.textContent = money(plinko.bank);
       const bet = plinkoBet();
       const cost = bet * plinko.count;
-      plinkoDrop.disabled = plinkoBusy() || cost > plinko.bank || plinko.bank < 1;
-      plinkoDrop.textContent = plinkoBusy()
-        ? "Dropping"
-        : plinko.count === 1 ? `Drop · ${money(bet)}` : `Drop ${plinko.count} · ${money(cost)}`;
+      const broke = bet < 1 || cost > plinko.bank;
+      plinkoDrop.disabled = broke;
+      plinkoDrop.textContent = plinko.count === 1 ? `Drop · ${money(bet)}` : `Drop ${plinko.count} · ${money(cost)}`;
+      plinkoAutoBtn.setAttribute("aria-pressed", plinkoAuto ? "true" : "false");
+      plinkoAutoBtn.textContent = plinkoAuto ? "Stop" : "Auto";
+      const locked = liveBalls() > 0;
       document.querySelectorAll(".plinko-row button").forEach((button) => {
-        button.disabled = plinkoBusy();
+        button.disabled = locked && (button.dataset.risk || button.dataset.rows);
         const risk = button.dataset.risk;
         const rows = Number(button.dataset.rows);
         const betValue = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
@@ -2102,84 +2135,163 @@
       });
     }
 
-    function plinkoLayout() {
-      const width = plinkoCanvas.width;
-      const height = plinkoCanvas.height;
-      const gap = Math.min((width - 28) / plinko.rows, (height - 18) / (plinko.rows + 0.15));
-      return { width, height, gap, top: 18, center: width / 2 };
+    function fitPlinkoCanvas() {
+      if (liveBalls()) return;
+      const rect = plinkoCanvas.getBoundingClientRect();
+      if (rect.width < 40 || rect.height < 40) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round(rect.height * dpr);
+      if (plinkoCanvas.width !== w || plinkoCanvas.height !== h) {
+        plinkoCanvas.width = w;
+        plinkoCanvas.height = h;
+      }
     }
 
-    function drawPlinko(now) {
-      const { width, height, gap, top, center } = plinkoLayout();
-      const pegR = Math.max(3.5, gap * 0.13);
-      plinkoCtx.clearRect(0, 0, width, height);
+    function boardMetrics() {
+      const width = plinkoCanvas.width;
+      const height = plinkoCanvas.height;
+      const rows = plinko.rows;
+      const gap = (width * 0.9) / (rows + 1);
+      const pegR = Math.max(2.2, gap * 0.105);
+      const ballR = Math.max(2.4, gap * 0.145);
+      const binH = Math.max(52, Math.min(gap * 1.15, height * 0.16));
+      const top = Math.max(16, gap * 0.34);
+      const rowGap = (height - top - binH - 18) / Math.max(rows - 1, 1);
+      const lastY = top + (rows - 1) * rowGap;
+      const binTop = lastY + Math.max(8, pegR);
+      return {
+        width,
+        height,
+        rows,
+        gap,
+        rowGap,
+        top,
+        center: width / 2,
+        pegR,
+        ballR,
+        lastY,
+        binTop,
+        binH: height - binTop - 6
+      };
+    }
+
+    function drawPeg(x, y, pegR) {
+      plinkoCtx.fillStyle = "#b7c3d0";
+      plinkoCtx.beginPath();
+      plinkoCtx.arc(x, y + 1.2, pegR, 0, Math.PI * 2);
+      plinkoCtx.fill();
+      plinkoCtx.fillStyle = "#f4f7fa";
+      plinkoCtx.beginPath();
+      plinkoCtx.arc(x, y, pegR, 0, Math.PI * 2);
+      plinkoCtx.fill();
+    }
+
+    function drawBall(ball, radius) {
+      const x = ball.x;
+      const y = ball.y;
+      const speed = Math.hypot(ball.vx, ball.vy);
+      const spin = Math.atan2(ball.vy, ball.vx);
+      plinkoCtx.fillStyle = "#2e364328";
+      plinkoCtx.beginPath();
+      plinkoCtx.ellipse(x + Math.cos(spin) * radius * 0.12, y + radius * 0.95, radius * 0.62, radius * 0.22, 0, 0, Math.PI * 2);
+      plinkoCtx.fill();
+      const body = plinkoCtx.createRadialGradient(x - radius * 0.32, y - radius * 0.38, radius * 0.08, x, y, radius);
+      body.addColorStop(0, "#ffffff");
+      body.addColorStop(0.45, "#d7e0ea");
+      body.addColorStop(1, "#3f4c5e");
+      plinkoCtx.fillStyle = body;
+      plinkoCtx.beginPath();
+      plinkoCtx.arc(x, y, radius, 0, Math.PI * 2);
+      plinkoCtx.fill();
+      plinkoCtx.save();
+      plinkoCtx.beginPath();
+      plinkoCtx.arc(x, y, radius * 0.92, 0, Math.PI * 2);
+      plinkoCtx.clip();
+      const roll = (ball.roll || 0) + speed * 0.001;
+      plinkoCtx.translate(x, y);
+      plinkoCtx.rotate(Math.atan2(ball.vx, -ball.vy || 1));
+      plinkoCtx.strokeStyle = "#525d6f99";
+      plinkoCtx.lineWidth = Math.max(1, radius * 0.12);
+      plinkoCtx.beginPath();
+      plinkoCtx.ellipse(0, 0, radius * 0.72, radius * 0.28, roll, 0, Math.PI * 2);
+      plinkoCtx.stroke();
+      plinkoCtx.restore();
+      plinkoCtx.fillStyle = "#ffffffcc";
+      plinkoCtx.beginPath();
+      plinkoCtx.ellipse(x - radius * 0.28, y - radius * 0.34, radius * 0.28, radius * 0.16, -0.6, 0, Math.PI * 2);
+      plinkoCtx.fill();
+    }
+
+    function drawPlinko() {
+      fitPlinkoCanvas();
+      const m = boardMetrics();
+      const mults = plinkoTable(m.rows, plinko.risk);
+      const hottest = Math.max(...mults);
+      plinkoCtx.clearRect(0, 0, m.width, m.height);
       plinkoCtx.fillStyle = "#c9d3de";
-      plinkoCtx.fillRect(0, 0, width, height);
-      for (let row = 0; row < plinko.rows; row += 1) {
-        for (let i = -1; i <= row + 1; i += 1) {
-          const x = center + (i - row / 2) * gap;
-          if (x < 14 || x > width - 14) continue;
-          const y = top + row * gap;
-          plinkoCtx.fillStyle = "#b7c3d0";
-          plinkoCtx.beginPath();
-          plinkoCtx.arc(x, y + 1.5, pegR, 0, Math.PI * 2);
-          plinkoCtx.fill();
-          plinkoCtx.fillStyle = "#ebf0f4";
-          plinkoCtx.beginPath();
-          plinkoCtx.arc(x, y, pegR, 0, Math.PI * 2);
-          plinkoCtx.fill();
+      plinkoCtx.fillRect(0, 0, m.width, m.height);
+      const spanLeft = m.center - (m.rows + 1) * m.gap / 2;
+      for (let i = 0; i <= m.rows; i += 1) {
+        const heat = mults[i] / hottest;
+        const x = spanLeft + i * m.gap;
+        plinkoCtx.fillStyle = heat > 0.55 ? "#525d6f" : heat > 0.28 ? "#8b97a8" : "#d7e0ea";
+        plinkoCtx.beginPath();
+        const left = x + 1.5;
+        const top = m.binTop;
+        const w = m.gap - 3;
+        const h = Math.min(m.binH, m.height - top - 14);
+        if (plinkoCtx.roundRect) plinkoCtx.roundRect(left, top, w, h, Math.min(12, m.gap * 0.2));
+        else plinkoCtx.rect(left, top, w, h);
+        plinkoCtx.fill();
+        if (i === plinkoLit) {
+          plinkoCtx.strokeStyle = "#ebf0f4";
+          plinkoCtx.lineWidth = 3;
+          plinkoCtx.stroke();
         }
+        plinkoCtx.fillStyle = heat > 0.55 ? "#f4f7fa" : "#3f4c5e";
+        plinkoCtx.font = `700 ${Math.max(13, Math.min(22, m.gap * 0.3))}px Jost, sans-serif`;
+        plinkoCtx.textAlign = "center";
+        plinkoCtx.textBaseline = "middle";
+        const label = m.gap > 34 ? `${formatMult(mults[i])}×` : formatMult(mults[i]);
+        plinkoCtx.fillText(label, x + m.gap / 2, top + h * 0.52);
+        plinkoCtx.strokeStyle = "#ebf0f4cc";
+        plinkoCtx.lineWidth = Math.max(2, m.pegR * 0.55);
+        plinkoCtx.beginPath();
+        plinkoCtx.moveTo(x, m.lastY);
+        plinkoCtx.lineTo(x, top + h);
+        plinkoCtx.stroke();
+      }
+      plinkoCtx.beginPath();
+      const slotBottom = m.binTop + Math.min(m.binH, m.height - m.binTop - 14);
+      plinkoCtx.moveTo(spanLeft + (m.rows + 1) * m.gap, m.lastY);
+      plinkoCtx.lineTo(spanLeft + (m.rows + 1) * m.gap, slotBottom);
+      plinkoCtx.stroke();
+      for (let row = 0; row < m.rows; row += 1) {
+        const y = m.top + row * m.rowGap;
+        for (let i = 0; i <= row; i += 1) drawPeg(m.center + (i - row / 2) * m.gap, y, m.pegR);
       }
       plinkoBalls.forEach((ball) => {
-        if (ball.t < 0) return;
-        const t = Math.min(ball.t, ball.rows);
-        const row = Math.min(ball.rows - 1, Math.floor(t));
-        const frac = t >= ball.rows ? 1 : t - row;
-        const prev = ball.path.slice(0, row).reduce((sum, bit) => sum + bit, 0);
-        const next = prev + ball.path[row];
-        const fromX = center + (prev - row / 2) * gap;
-        const toX = center + (next - (row + 1) / 2) * gap;
-        const eased = frac * frac * (3 - 2 * frac);
-        const x = fromX + (toX - fromX) * eased + ball.wobble;
-        const y = top + (t - 0.42) * gap;
-        const radius = Math.max(7, gap * 0.42);
-        plinkoCtx.fillStyle = "#2e364330";
-        plinkoCtx.beginPath();
-        plinkoCtx.ellipse(x + 1, y + radius * 0.85, radius * 0.72, radius * 0.28, 0, 0, Math.PI * 2);
-        plinkoCtx.fill();
-        const body = plinkoCtx.createRadialGradient(x - radius * 0.32, y - radius * 0.38, radius * 0.08, x, y, radius);
-        body.addColorStop(0, "#ffffff");
-        body.addColorStop(0.42, "#d5dee8");
-        body.addColorStop(0.78, "#7d8ba0");
-        body.addColorStop(1, "#3f4c5e");
-        plinkoCtx.fillStyle = body;
-        plinkoCtx.beginPath();
-        plinkoCtx.arc(x, y, radius, 0, Math.PI * 2);
-        plinkoCtx.fill();
-        plinkoCtx.strokeStyle = "#3f4c5e";
-        plinkoCtx.lineWidth = Math.max(2, radius * 0.16);
-        plinkoCtx.stroke();
+        if (ball.delay > 0) return;
+        drawBall(ball, ball.r || m.ballR);
       });
     }
 
-    function landBall(ball) {
-      const bin = ball.path.reduce((sum, bit) => sum + bit, 0);
-      const mult = ball.mults[bin];
+    function settleBall(ball, slot) {
+      if (ball.paid) return;
+      const mults = ball.mults;
+      const bin = Math.max(0, Math.min(mults.length - 1, slot));
+      const mult = mults[bin];
       const win = ball.bet * mult;
-      plinko.bank += win;
+      ball.paid = true;
       ball.done = true;
       ball.landed = performance.now();
+      ball.slot = bin;
+      plinko.bank += win;
       plinkoLit = bin;
       plinkoHits.unshift({ mult, win });
       plinkoHits = plinkoHits.slice(0, 14);
-      const batch = plinkoBalls.filter((item) => item.batch === ball.batch);
-      const finished = batch.every((item) => item.done);
-      if (finished && batch.length > 1) {
-        const net = batch.reduce((sum, item) => sum + item.bet * item.mults[item.path.reduce((a, b) => a + b, 0)], 0) - batch.length * ball.bet;
-        plinkoLast.textContent = `${batch.length} balls · ${net >= 0 ? "+" : "−"}${money(Math.abs(net))}`;
-      } else if (batch.length === 1) {
-        plinkoLast.textContent = `${formatMult(mult)}× · +${money(win)}`;
-      }
+      plinkoLast.textContent = `${formatMult(mult)}× · +${money(win)}`;
       plinkoLast.classList.toggle("up", win >= ball.bet);
       plinkoLast.classList.toggle("down", win < ball.bet);
       plinkoBank.classList.remove("up", "down");
@@ -2189,66 +2301,168 @@
       renderPlinko();
     }
 
-    function stepPlinko(dt) {
-      const speeds = { slow: 150, normal: 82, fast: 44 };
-      plinkoBalls.forEach((ball) => {
-        if (ball.done) return;
-        ball.t += dt / (ball.ms || speeds[ball.speed] || 82);
-        if (ball.t >= ball.rows) {
-          ball.t = ball.rows;
-          landBall(ball);
+    function slotFor(ball, m) {
+      const spanLeft = m.center - (m.rows + 1) * m.gap / 2;
+      return Math.max(0, Math.min(m.rows, Math.floor((ball.x - spanLeft) / m.gap)));
+    }
+
+    function stepBall(ball, dt, m) {
+      if (ball.delay > 0) {
+        ball.delay -= dt;
+        return;
+      }
+      ball.age += dt;
+      const scale = { slow: 0.62, normal: 1, fast: 1.65 }[ball.speed] || 1;
+      const gravity = 2100 * scale;
+      let left = dt;
+      while (left > 0) {
+        const h = Math.min(1 / 140, left);
+        ball.vy += gravity * h;
+        ball.vx *= 1 - 0.28 * h;
+        ball.x += ball.vx * h;
+        ball.y += ball.vy * h;
+        ball.roll = (ball.roll || 0) + ball.vx * h / Math.max(8, ball.r);
+        const spanLeft = m.center - (m.rows + 1) * m.gap / 2;
+        const spanRight = m.center + (m.rows + 1) * m.gap / 2;
+        if (ball.y < m.binTop) {
+          if (ball.x < spanLeft - m.gap * 0.35) {
+            ball.x = spanLeft - m.gap * 0.35;
+            ball.vx = Math.abs(ball.vx) * 0.3 + 40 * scale;
+          }
+          if (ball.x > spanRight + m.gap * 0.35) {
+            ball.x = spanRight + m.gap * 0.35;
+            ball.vx = -Math.abs(ball.vx) * 0.3 - 40 * scale;
+          }
         }
+        const rowGuess = Math.round((ball.y - m.top) / m.rowGap);
+        for (let row = Math.max(0, rowGuess - 1); row <= Math.min(m.rows - 1, rowGuess + 1); row += 1) {
+          const y = m.top + row * m.rowGap;
+          for (let i = 0; i <= row; i += 1) {
+            const x = m.center + (i - row / 2) * m.gap;
+            const dx = ball.x - x;
+            const dy = ball.y - y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            const min = ball.r + m.pegR;
+            if (dist >= min) continue;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x += nx * (min - dist + 0.2);
+            ball.y += ny * (min - dist + 0.2);
+            const into = ball.vx * nx + ball.vy * ny;
+            if (into < 0) {
+              ball.vx -= 1.16 * into * nx;
+              ball.vy -= 1.16 * into * ny;
+              ball.vx *= 0.95;
+              const reach = m.rows * m.gap * 0.5;
+              if (Math.abs(x - m.center) > reach * 0.72) ball.vx += (m.center - x) * 0.08;
+              ball.vx += (Math.random() - 0.5) * 22 * scale;
+            }
+          }
+        }
+        if (ball.y > m.binTop) {
+          const slot = slotFor(ball, m);
+          const slotX = spanLeft + (slot + 0.5) * m.gap;
+          const half = m.gap / 2 - ball.r - 1.2;
+          if (ball.x < slotX - half) {
+            ball.x = slotX - half;
+            ball.vx = Math.abs(ball.vx) * 0.35;
+          }
+          if (ball.x > slotX + half) {
+            ball.x = slotX + half;
+            ball.vx = -Math.abs(ball.vx) * 0.35;
+          }
+          const floor = m.binTop + m.binH * 0.34;
+          if (ball.y > floor) {
+            ball.y = floor;
+            ball.vy *= -0.18;
+            ball.vx *= 0.55;
+            if (Math.hypot(ball.vx, ball.vy) < 70 || ball.age > 7) {
+              settleBall(ball, slot);
+              return;
+            }
+          }
+        }
+        if (ball.age > 8) {
+          settleBall(ball, slotFor(ball, m));
+          return;
+        }
+        left -= h;
+      }
+    }
+
+    function stepPlinko(dt) {
+      const m = boardMetrics();
+      plinkoBalls.forEach((ball) => {
+        if (!ball.done) stepBall(ball, dt, m);
       });
       const now = performance.now();
-      plinkoBalls = plinkoBalls.filter((ball) => !ball.done || now - ball.landed < 420);
+      plinkoBalls = plinkoBalls.filter((ball) => !ball.done || now - ball.landed < 650);
     }
 
     function plinkoLoop(now) {
       if (plinkoEl.hidden) return;
-      const dt = Math.min(40, plinkoLastTime ? now - plinkoLastTime : 16);
+      const dt = Math.min(0.032, plinkoLastTime ? (now - plinkoLastTime) / 1000 : 0.016);
       plinkoLastTime = now;
+      if (plinkoAuto) {
+        plinkoAutoAcc += dt;
+        const wait = { slow: 0.85, normal: 0.42, fast: 0.2 }[plinko.speed];
+        if (plinkoAutoAcc >= wait) {
+          plinkoAutoAcc = 0;
+          dropPlinko();
+        }
+      }
       stepPlinko(dt);
-      drawPlinko(now);
+      drawPlinko();
       plinkoFrame = requestAnimationFrame(plinkoLoop);
     }
 
     function dropPlinko() {
-      if (plinkoBusy()) return;
+      fitPlinkoCanvas();
       const bet = plinkoBet();
-      const cost = bet * plinko.count;
+      const room = 36 - liveBalls();
+      const count = Math.min(plinko.count, room);
+      if (count < 1) return false;
+      const cost = bet * count;
       if (bet < 1 || cost > plinko.bank) {
-        plinkoLast.textContent = "Not enough in the bank.";
-        return;
+        if (plinkoAuto) stopAuto("Auto stopped.");
+        else plinkoLast.textContent = "Not enough in the bank.";
+        renderPlinko();
+        return false;
       }
       plinko.bank -= cost;
-      const rows = plinko.rows;
-      const mults = plinkoTable(rows, plinko.risk);
-      const batch = Date.now();
-      const speeds = { slow: 150, normal: 82, fast: 44 };
+      const mults = plinkoTable(plinko.rows, plinko.risk);
+      const m = boardMetrics();
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      for (let i = 0; i < plinko.count; i += 1) {
-        const path = Array.from({ length: rows }, () => (Math.random() < 0.5 ? 1 : 0));
-        const ball = {
-          path,
-          rows,
-          mults,
+      for (let i = 0; i < count; i += 1) {
+        if (reduce) {
+          let slot = 0;
+          for (let row = 0; row < plinko.rows; row += 1) if (Math.random() < 0.5) slot += 1;
+          settleBall({ bet, mults, paid: false, done: false }, slot);
+          continue;
+        }
+        plinkoBalls.push({
+          x: m.center + (Math.random() - 0.5) * m.gap * 0.22,
+          y: m.top - m.rowGap * 0.45,
+          vx: (Math.random() - 0.5) * 90,
+          vy: 30,
+          r: m.ballR,
           bet,
+          mults,
           speed: plinko.speed,
-          ms: speeds[plinko.speed],
-          t: reduce ? rows : -i * (plinko.speed === "fast" ? 0.28 : 0.62),
-          wobble: (Math.random() - 0.5) * 2.4,
-          batch,
-          done: false
-        };
-        plinkoBalls.push(ball);
-        if (reduce) landBall(ball);
+          delay: i * 0.07,
+          age: 0,
+          done: false,
+          paid: false
+        });
       }
-      plinkoLast.textContent = plinko.count === 1 ? "Dropping." : `Dropping ${plinko.count}.`;
+      if (!reduce) plinkoLast.textContent = count === 1 ? "In play." : `${count} in play.`;
       renderPlinko();
       savePlinko();
+      return true;
     }
 
     function resetPlinko() {
+      stopAuto();
       plinkoBalls = [];
       plinkoHits = [];
       plinkoLit = -1;
@@ -2275,6 +2489,7 @@
 
     function closePlinko(resume = true) {
       if (plinkoEl.hidden) return;
+      stopAuto();
       plinkoEl.hidden = true;
       cancelAnimationFrame(plinkoFrame);
       savePlinko();
@@ -2289,18 +2504,24 @@
 
     document.querySelectorAll(".plinko-row button").forEach((button) => {
       button.addEventListener("click", () => {
-        if (plinkoBusy()) return;
+        if ((button.dataset.risk || button.dataset.rows) && liveBalls()) return;
         if (button.dataset.risk) plinko.risk = button.dataset.risk;
         if (button.dataset.rows) plinko.rows = Number(button.dataset.rows);
         if (button.dataset.bet) plinko.bet = button.dataset.bet === "max" ? "max" : Number(button.dataset.bet);
         if (button.dataset.count) plinko.count = Number(button.dataset.count);
         if (button.dataset.speed) plinko.speed = button.dataset.speed;
-        plinkoLit = -1;
         savePlinko();
         renderPlinko();
       });
     });
     plinkoDrop.addEventListener("click", dropPlinko);
+    plinkoAutoBtn.addEventListener("click", () => {
+      plinkoAuto = !plinkoAuto;
+      plinkoAutoAcc = 0;
+      plinkoAutoBtn.setAttribute("aria-pressed", plinkoAuto ? "true" : "false");
+      plinkoAutoBtn.textContent = plinkoAuto ? "Stop" : "Auto";
+      if (plinkoAuto) dropPlinko();
+    });
     plinkoReset.addEventListener("click", resetPlinko);
     plinkoExit.addEventListener("click", () => closePlinko(true));
 
