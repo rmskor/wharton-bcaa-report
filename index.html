@@ -369,36 +369,92 @@
 
   .book[hidden] { display: none; }
 
-  .book-card { width: min(440px, 100%); }
+  .book-card {
+    width: min(560px, 100%);
+    max-height: calc(100vh - 48px);
+    overflow: auto;
+  }
+
+  .book-equity-label,
+  .book-delta {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.62;
+  }
+
+  .book-equity {
+    margin: 2px 0 4px;
+    font-size: 52px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 0.95;
+  }
+
+  .book-equity.up { animation: equity-pop 0.45s ease; }
+  .book-equity.down { animation: equity-pop 0.45s ease; color: #7d8ba0; }
+
+  .book-delta { margin-bottom: 14px; }
+  .book-delta.up { color: #3f4c5e; opacity: 1; }
+  .book-delta.down { color: #7d8ba0; opacity: 1; }
+
+  .book-tape {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
 
   .book-price {
-    margin: 4px 0 10px;
-    font-size: 40px;
+    margin: 0;
+    font-size: 28px;
     font-weight: 700;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     line-height: 1;
+  }
+
+  .book-position {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-align: right;
+  }
+
+  .book-chart-wrap {
+    position: relative;
+    margin-bottom: 14px;
   }
 
   .book-chart {
     display: block;
     width: 100%;
-    height: 88px;
-    border-radius: 18px;
+    height: 230px;
+    border-radius: 22px;
     background: #c9d3de;
-    box-shadow: inset 0 2px 8px #2e364318;
+    box-shadow: inset 0 2px 10px #2e364318;
   }
 
-  .book-stats {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 12px 0;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.03em;
+  .book-flash {
+    position: absolute;
+    left: 18px;
+    top: 16px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #ebf0f4;
+    color: #3f4c5e;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.8;
+    box-shadow: 0 10px 24px #2e364322;
+    opacity: 0;
+    pointer-events: none;
   }
+
+  .book-flash.show { animation: book-sign 1.15s ease; }
 
   .book-actions,
   .book-lev {
@@ -407,6 +463,24 @@
   }
 
   .book-actions { margin-bottom: 8px; }
+
+  .book-reset {
+    width: 100%;
+    margin-top: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 10px 8px;
+    cursor: pointer;
+    box-shadow: inset 0 0 0 2px #c5d0dc;
+  }
+
+  .book-reset:hover { opacity: 0.75; }
 
   .book-actions button,
   .book-lev button {
@@ -450,6 +524,19 @@
     to { opacity: 1; transform: none; }
   }
 
+  @keyframes equity-pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.045); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes book-sign {
+    0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+    16% { opacity: 1; transform: none; }
+    72% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-8px); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .marker #top,
     .marker #bottom,
@@ -460,7 +547,9 @@
       transition: none;
     }
 
-    .egg-card { animation: none; }
+    .egg-card,
+    .book-equity,
+    .book-flash { animation: none; }
   }
 </style>
 </head>
@@ -519,12 +608,17 @@
         <h2 id="book-title">Tape</h2>
         <button type="button" class="egg-exit book-exit">Exit</button>
       </div>
-      <p class="egg-note book-note">Simulated. High leverage, fast ticks.</p>
-      <div class="book-price" id="book-price">100.00</div>
-      <canvas class="book-chart" width="640" height="160" aria-label="Simulated price"></canvas>
-      <div class="book-stats">
-        <span id="book-equity">Equity</span>
-        <span id="book-position">Flat</span>
+      <p class="egg-note book-note">Simulated tape. High leverage.</p>
+      <div class="book-equity-label">Account equity</div>
+      <div class="book-equity" id="book-equity">$10,000</div>
+      <div class="book-delta" id="book-delta">Flat from $10,000</div>
+      <div class="book-tape">
+        <div class="book-price" id="book-price">100.00</div>
+        <div class="book-position" id="book-position">Flat</div>
+      </div>
+      <div class="book-chart-wrap">
+        <canvas class="book-chart" width="1120" height="460" aria-label="Simulated price"></canvas>
+        <div class="book-flash" id="book-flash" aria-live="polite"></div>
       </div>
       <div class="book-actions">
         <button type="button" class="book-long">Long</button>
@@ -536,6 +630,7 @@
         <button type="button" data-lev="10">10×</button>
         <button type="button" data-lev="25">25×</button>
       </div>
+      <button type="button" class="book-reset">Reset to 10k</button>
     </div>
   </div>
   <script>
@@ -1261,7 +1356,10 @@
     const bookExit = document.querySelector(".book-exit");
     const bookPrice = document.querySelector("#book-price");
     const bookEquity = document.querySelector("#book-equity");
+    const bookDelta = document.querySelector("#book-delta");
     const bookPosition = document.querySelector("#book-position");
+    const bookFlash = document.querySelector("#book-flash");
+    const bookReset = document.querySelector(".book-reset");
     const bookChart = document.querySelector(".book-chart");
     const bookCtx = bookChart.getContext("2d");
     const bookStore = {
@@ -1288,9 +1386,34 @@
         this.cookiesWork = true;
       }
     };
-    let book = { equity: 10000, exposure: 0, price: 100, lev: 10, ticks: [100] };
+    const bookHistory = 90;
+    const bookPace = 640;
+    let book = {
+      equity: 10000,
+      exposure: 0,
+      price: 100,
+      lev: 10,
+      ticks: [100],
+      marks: [],
+      entry: null
+    };
     let bookTimer = 0;
+    let bookFrame = 0;
     let bookNoteTimer = 0;
+    let bookShownEquity = 10000;
+    let markPop = 0;
+
+    function freshBook() {
+      return {
+        equity: 10000,
+        exposure: 0,
+        price: 100,
+        lev: 10,
+        ticks: [100],
+        marks: [],
+        entry: null
+      };
+    }
 
     function bookPayload() {
       return {
@@ -1298,7 +1421,17 @@
         exposure: Math.round(book.exposure * 100) / 100,
         price: Math.round(book.price * 100) / 100,
         lev: book.lev,
-        ticks: book.ticks.slice(-40).map((n) => Math.round(n * 100) / 100)
+        ticks: book.ticks.slice(-bookHistory).map((n) => Math.round(n * 100) / 100),
+        marks: book.marks.slice(-24).map((mark) => ({
+          index: mark.index,
+          side: mark.side,
+          price: Math.round(mark.price * 100) / 100
+        })),
+        entry: book.entry ? {
+          price: Math.round(book.entry.price * 100) / 100,
+          side: book.entry.side,
+          index: book.entry.index
+        } : null
       };
     }
 
@@ -1311,93 +1444,293 @@
       return `${sign}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
     }
 
-    function drawBook() {
-      const ticks = book.ticks;
-      const w = bookChart.width;
-      const h = bookChart.height;
-      bookCtx.clearRect(0, 0, w, h);
-      bookCtx.fillStyle = "#c9d3de";
-      bookCtx.fillRect(0, 0, w, h);
-      if (ticks.length < 2) return;
-      const min = Math.min(...ticks);
-      const max = Math.max(...ticks);
-      const span = Math.max(max - min, 0.01);
-      bookCtx.beginPath();
-      ticks.forEach((price, i) => {
-        const x = (i / (ticks.length - 1)) * (w - 16) + 8;
-        const y = h - 10 - ((price - min) / span) * (h - 20);
-        if (i === 0) bookCtx.moveTo(x, y);
-        else bookCtx.lineTo(x, y);
-      });
+    function trimBook() {
+      while (book.ticks.length > bookHistory) {
+        book.ticks.shift();
+        book.marks.forEach((mark) => { mark.index -= 1; });
+        book.marks = book.marks.filter((mark) => mark.index >= 0);
+        if (book.entry) book.entry.index -= 1;
+      }
+    }
+
+    function addMark(side) {
+      const mark = { index: book.ticks.length - 1, side, price: book.price };
+      book.marks.push(mark);
+      book.entry = side === "flat" ? null : { price: book.price, side, index: mark.index };
+      markPop = performance.now();
+    }
+
+    function flashTrade(text) {
+      bookFlash.textContent = text;
+      bookFlash.classList.remove("show");
+      void bookFlash.offsetWidth;
+      bookFlash.classList.add("show");
+    }
+
+    function chartPoint(index, price, min, span, width, height, pad) {
+      const last = Math.max(book.ticks.length - 1, 1);
+      return {
+        x: pad.l + (index / last) * (width - pad.l - pad.r),
+        y: pad.t + (1 - (price - min) / span) * (height - pad.t - pad.b)
+      };
+    }
+
+    function drawSign(x, y, text, above, scale) {
+      bookCtx.save();
+      bookCtx.font = "700 22px Jost, sans-serif";
+      const boxW = bookCtx.measureText(text).width + 22;
+      const boxH = 34 * scale;
+      const left = Math.max(58, Math.min(x - boxW / 2, bookChart.width - boxW - 86));
+      const preferred = above ? y - boxH - 14 : y + 14;
+      const top = Math.max(8, Math.min(preferred, bookChart.height - boxH - 8));
+      bookCtx.fillStyle = "#ebf0f4";
       bookCtx.strokeStyle = "#525d6f";
-      bookCtx.lineWidth = 3;
+      bookCtx.lineWidth = 2;
+      bookCtx.beginPath();
+      if (bookCtx.roundRect) bookCtx.roundRect(left, top, boxW, boxH, 17);
+      else bookCtx.rect(left, top, boxW, boxH);
+      bookCtx.fill();
       bookCtx.stroke();
+      bookCtx.fillStyle = "#3f4c5e";
+      bookCtx.textAlign = "center";
+      bookCtx.textBaseline = "middle";
+      bookCtx.fillText(text, left + boxW / 2, top + boxH / 2 + 1);
+      bookCtx.beginPath();
+      bookCtx.moveTo(x, y);
+      bookCtx.lineTo(x, above ? top + boxH : top);
+      bookCtx.stroke();
+      bookCtx.restore();
+    }
+
+    function drawBook(now = performance.now()) {
+      const ticks = book.ticks;
+      const width = bookChart.width;
+      const height = bookChart.height;
+      const pad = { l: 18, r: 78, t: 28, b: 22 };
+      const prices = ticks.slice();
+      if (book.entry) prices.push(book.entry.price);
+      const min = Math.min(...prices);
+      const max = Math.max(...prices);
+      const span = Math.max(max - min, book.price * 0.012, 0.2);
+      const mid = (min + max) / 2;
+      const low = mid - span / 2;
+      bookCtx.clearRect(0, 0, width, height);
+      bookCtx.fillStyle = "#c9d3de";
+      bookCtx.fillRect(0, 0, width, height);
+      bookCtx.font = "500 18px Jost, sans-serif";
+      bookCtx.fillStyle = "#7d8ba0";
+      bookCtx.textAlign = "right";
+      bookCtx.textBaseline = "middle";
+      for (let i = 0; i < 4; i += 1) {
+        const price = low + (span * i) / 3;
+        const y = pad.t + (1 - i / 3) * (height - pad.t - pad.b);
+        bookCtx.strokeStyle = "#ebf0f488";
+        bookCtx.lineWidth = 1.5;
+        bookCtx.beginPath();
+        bookCtx.moveTo(pad.l, y);
+        bookCtx.lineTo(width - pad.r + 8, y);
+        bookCtx.stroke();
+        bookCtx.fillText(price.toFixed(2), width - 12, y);
+      }
+      if (book.entry) {
+        const y = pad.t + (1 - (book.entry.price - low) / span) * (height - pad.t - pad.b);
+        bookCtx.save();
+        bookCtx.setLineDash([8, 7]);
+        bookCtx.strokeStyle = "#525d6f";
+        bookCtx.lineWidth = 2;
+        bookCtx.beginPath();
+        bookCtx.moveTo(pad.l, y);
+        bookCtx.lineTo(width - pad.r + 8, y);
+        bookCtx.stroke();
+        bookCtx.restore();
+        bookCtx.fillStyle = "#3f4c5e";
+        bookCtx.font = "700 16px Jost, sans-serif";
+        bookCtx.textAlign = "right";
+        const label = book.entry.side === "short" ? "SELL" : "BUY";
+        bookCtx.fillText(`${label} ${book.entry.price.toFixed(2)}`, width - 12, Math.max(18, Math.min(y - 14, height - 18)));
+      }
+      const points = ticks.map((price, index) => chartPoint(index, price, low, span, width, height, pad));
+      if (points.length > 1) {
+        bookCtx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) bookCtx.moveTo(point.x, point.y);
+          else bookCtx.lineTo(point.x, point.y);
+        });
+        bookCtx.lineTo(points[points.length - 1].x, height - pad.b);
+        bookCtx.lineTo(points[0].x, height - pad.b);
+        bookCtx.closePath();
+        bookCtx.fillStyle = "#525d6f14";
+        bookCtx.fill();
+        bookCtx.beginPath();
+        points.forEach((point, index) => {
+          if (index === 0) bookCtx.moveTo(point.x, point.y);
+          else bookCtx.lineTo(point.x, point.y);
+        });
+        bookCtx.strokeStyle = "#525d6f";
+        bookCtx.lineWidth = 4;
+        bookCtx.lineJoin = "round";
+        bookCtx.stroke();
+      }
+      const pop = Math.min(1, (now - markPop) / 280);
+      const visibleMarks = book.marks.filter((mark) => mark.index >= 0 && mark.index < ticks.length);
+      visibleMarks.forEach((mark, index) => {
+        const point = chartPoint(mark.index, mark.price, low, span, width, height, pad);
+        const recent = index >= visibleMarks.length - 4;
+        if (!recent) {
+          bookCtx.fillStyle = "#525d6f";
+          bookCtx.beginPath();
+          bookCtx.arc(point.x, point.y, 5, 0, Math.PI * 2);
+          bookCtx.fill();
+          return;
+        }
+        const latest = mark === visibleMarks[visibleMarks.length - 1];
+        const scale = latest ? 0.82 + 0.18 * pop : 1;
+        const text = mark.side === "short" ? "SELL" : mark.side === "flat" ? "FLAT" : "BUY";
+        const above = mark.side !== "short";
+        drawSign(point.x, point.y, text, above, scale);
+      });
+      const last = points[points.length - 1];
+      if (last) {
+        const pulse = 7 + Math.sin(now / 220) * 1.6;
+        bookCtx.fillStyle = "#ebf0f4";
+        bookCtx.beginPath();
+        bookCtx.arc(last.x, last.y, pulse + 5, 0, Math.PI * 2);
+        bookCtx.fill();
+        bookCtx.fillStyle = "#3f4c5e";
+        bookCtx.beginPath();
+        bookCtx.arc(last.x, last.y, pulse, 0, Math.PI * 2);
+        bookCtx.fill();
+      }
     }
 
     function renderBook() {
-      const last = book.ticks[book.ticks.length - 2] ?? book.price;
+      const previous = book.ticks[book.ticks.length - 2] ?? book.price;
       bookPrice.textContent = book.price.toFixed(2);
-      bookPrice.style.color = book.price >= last ? "#3f4c5e" : "#8b97a8";
-      bookEquity.textContent = `Equity ${money(book.equity)}`;
+      bookPrice.style.color = book.price >= previous ? "#3f4c5e" : "#8b97a8";
+      const from = bookShownEquity;
+      const to = book.equity;
+      bookShownEquity = to;
+      bookEquity.textContent = money(to);
+      bookEquity.classList.remove("up", "down");
+      if (to !== from) {
+        void bookEquity.offsetWidth;
+        bookEquity.classList.add(to >= from ? "up" : "down");
+      }
+      const delta = book.equity - 10000;
+      bookDelta.textContent = `${delta > 0 ? "+" : delta < 0 ? "−" : ""}${delta === 0 ? "Flat from $10,000" : `${money(Math.abs(delta))} from $10,000`}`;
+      bookDelta.classList.toggle("up", delta > 0);
+      bookDelta.classList.toggle("down", delta < 0);
       const side = book.exposure > 0 ? "Long" : book.exposure < 0 ? "Short" : "Flat";
-      bookPosition.textContent = book.exposure ? `${side} ${money(Math.abs(book.exposure))}` : "Flat";
+      bookPosition.textContent = book.entry
+        ? `${side} ${book.lev}× · ${money(Math.abs(book.exposure))} @ ${book.entry.price.toFixed(2)}`
+        : "Flat";
       document.querySelector(".book-long").setAttribute("aria-pressed", book.exposure > 0 ? "true" : "false");
       document.querySelector(".book-short").setAttribute("aria-pressed", book.exposure < 0 ? "true" : "false");
       document.querySelectorAll(".book-lev button").forEach((button) => {
         button.setAttribute("aria-pressed", Number(button.dataset.lev) === book.lev ? "true" : "false");
       });
-      drawBook();
     }
 
     function bookTick() {
-      const shock = (Math.random() - 0.5) * 0.018;
+      const shock = (Math.random() - 0.5) * 0.005;
       const previous = book.price;
       book.price = Math.max(0.5, book.price * (1 + shock));
       book.equity += book.exposure * ((book.price - previous) / previous);
+      book.ticks.push(book.price);
       if (book.equity <= 0) {
         book.exposure = 0;
         book.equity = 0;
+        addMark("flat");
+        flashTrade("Liquidated");
         bookNote.textContent = "Liquidated.";
         window.clearTimeout(bookNoteTimer);
         bookNoteTimer = window.setTimeout(() => {
           bookNote.textContent = bookStore.cookiesWork ? "Saved in this browser." : "Session only.";
-        }, 1400);
+        }, 1600);
       }
-      book.ticks.push(book.price);
-      if (book.ticks.length > 40) book.ticks.shift();
+      trimBook();
       renderBook();
       saveBook();
     }
 
     function setExposure(sign) {
       if (book.equity < 1) return;
+      const side = sign > 0 ? "long" : "short";
       book.exposure = sign * book.equity * book.lev;
+      addMark(side);
+      flashTrade(side === "long" ? `Bought ${book.lev}×` : `Sold ${book.lev}×`);
       saveBook();
       renderBook();
+    }
+
+    function flattenBook() {
+      if (book.exposure !== 0) {
+        addMark("flat");
+        flashTrade("Closed");
+      }
+      book.exposure = 0;
+      saveBook();
+      renderBook();
+    }
+
+    function resetBook() {
+      book = freshBook();
+      bookShownEquity = 10000;
+      flashTrade("Reset");
+      bookNote.textContent = "Reset to $10,000.";
+      window.clearTimeout(bookNoteTimer);
+      bookNoteTimer = window.setTimeout(() => {
+        bookNote.textContent = bookStore.cookiesWork ? "Saved in this browser." : "Session only.";
+      }, 1600);
+      saveBook();
+      renderBook();
+    }
+
+    function paintBook(now) {
+      if (bookEl.hidden) return;
+      drawBook(now);
+      bookFrame = requestAnimationFrame(paintBook);
     }
 
     function openBook() {
       const saved = bookStore.load();
       if (saved && Number.isFinite(saved.equity) && Number.isFinite(saved.price)) {
+        const ticks = Array.isArray(saved.ticks) && saved.ticks.length ? saved.ticks.slice(-bookHistory) : [saved.price];
+        const marks = Array.isArray(saved.marks) ? saved.marks.filter((mark) => (
+          mark && mark.index >= 0 && mark.index < ticks.length && ["long", "short", "flat"].includes(mark.side)
+        )) : [];
         book = {
           equity: saved.equity,
           exposure: saved.exposure || 0,
           price: saved.price,
           lev: [5, 10, 25].includes(saved.lev) ? saved.lev : 10,
-          ticks: Array.isArray(saved.ticks) && saved.ticks.length ? saved.ticks.slice(-40) : [saved.price]
+          ticks,
+          marks,
+          entry: saved.entry && Number.isFinite(saved.entry.price) ? saved.entry : null
         };
+        if (!book.entry && book.exposure !== 0) {
+          book.entry = {
+            price: book.price,
+            side: book.exposure > 0 ? "long" : "short",
+            index: ticks.length - 1
+          };
+        }
       }
+      bookShownEquity = book.equity;
       bookNote.textContent = bookStore.cookiesWork ? "Saved in this browser." : "Session only.";
       bookEl.hidden = false;
       renderBook();
       window.clearInterval(bookTimer);
-      bookTimer = window.setInterval(bookTick, 70);
+      cancelAnimationFrame(bookFrame);
+      bookTimer = window.setInterval(bookTick, bookPace);
+      bookFrame = requestAnimationFrame(paintBook);
       bookExit.focus();
     }
 
     function closeBook() {
       if (bookEl.hidden) return;
       window.clearInterval(bookTimer);
+      cancelAnimationFrame(bookFrame);
       saveBook();
       bookEl.hidden = true;
       if (!golf.hidden) golfExit.focus();
@@ -1405,11 +1738,8 @@
 
     document.querySelector(".book-long").addEventListener("click", () => setExposure(1));
     document.querySelector(".book-short").addEventListener("click", () => setExposure(-1));
-    document.querySelector(".book-flat").addEventListener("click", () => {
-      book.exposure = 0;
-      saveBook();
-      renderBook();
-    });
+    document.querySelector(".book-flat").addEventListener("click", flattenBook);
+    bookReset.addEventListener("click", resetBook);
     document.querySelectorAll(".book-lev button").forEach((button) => {
       button.addEventListener("click", () => {
         book.lev = Number(button.dataset.lev);
