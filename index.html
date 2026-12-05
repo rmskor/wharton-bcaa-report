@@ -1413,6 +1413,9 @@
     document.querySelectorAll(".book-lev button").forEach((button) => {
       button.addEventListener("click", () => {
         book.lev = Number(button.dataset.lev);
+        if (book.exposure !== 0 && book.equity >= 1) {
+          book.exposure = Math.sign(book.exposure) * book.equity * book.lev;
+        }
         saveBook();
         renderBook();
       });
