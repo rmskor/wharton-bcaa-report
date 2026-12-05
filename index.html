@@ -335,18 +335,102 @@
     opacity: 0;
   }
 
+  .golf-force {
+    fill: #7d8ba055;
+    stroke: #525d6f;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+    opacity: 0;
+  }
+
   .golf-cue {
-    stroke: #7d8ba0;
-    stroke-width: 4;
+    stroke: #525d6f;
+    stroke-width: 1.5;
     stroke-linecap: round;
     opacity: 0;
   }
 
   .golf-cue-tip {
-    fill: #ebf0f4;
-    stroke: #525d6f;
-    stroke-width: 1.5;
+    fill: #525d6f;
     opacity: 0;
+  }
+
+  .book {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #d3dce6d6;
+    backdrop-filter: blur(8px);
+  }
+
+  .book[hidden] { display: none; }
+
+  .book-card { width: min(440px, 100%); }
+
+  .book-price {
+    margin: 4px 0 10px;
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1;
+  }
+
+  .book-chart {
+    display: block;
+    width: 100%;
+    height: 88px;
+    border-radius: 18px;
+    background: #c9d3de;
+    box-shadow: inset 0 2px 8px #2e364318;
+  }
+
+  .book-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 12px 0;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+
+  .book-actions,
+  .book-lev {
+    display: flex;
+    gap: 8px;
+  }
+
+  .book-actions { margin-bottom: 8px; }
+
+  .book-actions button,
+  .book-lev button {
+    flex: 1;
+    border: 0;
+    background: var(--frame);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 10px 8px;
+    cursor: pointer;
+  }
+
+  .book-actions button:hover,
+  .book-lev button:hover { opacity: 0.75; }
+
+  .book-lev button[aria-pressed="true"],
+  .book-long[aria-pressed="true"],
+  .book-short[aria-pressed="true"] {
+    background: #525d6f;
+    color: #f4f7fa;
   }
 
   .golf-canvas {
@@ -415,9 +499,10 @@
   </div>
   <div class="golf" hidden>
     <svg class="golf-aim" aria-hidden="true">
-      <line class="golf-shot" x1="0" y1="0" x2="0" y2="0"></line>
+      <polygon class="golf-force" points=""></polygon>
       <line class="golf-cue" x1="0" y1="0" x2="0" y2="0"></line>
-      <circle class="golf-cue-tip" cx="0" cy="0" r="6"></circle>
+      <line class="golf-shot" x1="0" y1="0" x2="0" y2="0"></line>
+      <circle class="golf-cue-tip" cx="0" cy="0" r="5"></circle>
     </svg>
     <div class="golf-card egg-card" role="dialog" aria-modal="true" aria-labelledby="golf-title">
       <div class="egg-head">
@@ -426,6 +511,31 @@
       </div>
       <p class="egg-note golf-note">Level 1 of 5. Pull back from the ball to shoot.</p>
       <canvas class="golf-canvas" width="640" height="440" aria-label="Mini golf course"></canvas>
+    </div>
+  </div>
+  <div class="book" hidden>
+    <div class="book-card egg-card" role="dialog" aria-modal="true" aria-labelledby="book-title">
+      <div class="egg-head">
+        <h2 id="book-title">Tape</h2>
+        <button type="button" class="egg-exit book-exit">Exit</button>
+      </div>
+      <p class="egg-note book-note">Simulated. High leverage, fast ticks.</p>
+      <div class="book-price" id="book-price">100.00</div>
+      <canvas class="book-chart" width="640" height="160" aria-label="Simulated price"></canvas>
+      <div class="book-stats">
+        <span id="book-equity">Equity</span>
+        <span id="book-position">Flat</span>
+      </div>
+      <div class="book-actions">
+        <button type="button" class="book-long">Long</button>
+        <button type="button" class="book-short">Short</button>
+        <button type="button" class="book-flat">Flat</button>
+      </div>
+      <div class="book-lev">
+        <button type="button" data-lev="5">5×</button>
+        <button type="button" data-lev="10">10×</button>
+        <button type="button" data-lev="25">25×</button>
+      </div>
     </div>
   </div>
   <script>
@@ -511,17 +621,34 @@
       });
     }
 
-    function shuffle() {
-      tiles = [...Array(size * size).keys()].map((n) => (n + 1) % (size * size));
-      let previous = -1;
-      for (let step = 0; step < 140; step += 1) {
-        const empty = tiles.indexOf(0);
-        const moves = legalMoves(empty).filter((i) => tiles[i] !== previous);
-        const pick = moves[Math.floor(Math.random() * moves.length)];
-        previous = tiles[pick];
-        [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+    function sliderIsSolvable(board) {
+      let inversions = 0;
+      const values = board.filter((n) => n !== 0);
+      for (let i = 0; i < values.length; i += 1) {
+        for (let j = i + 1; j < values.length; j += 1) {
+          if (values[i] > values[j]) inversions += 1;
+        }
       }
-      if (isSolved()) shuffle();
+      if (size % 2 === 1) return inversions % 2 === 0;
+      const blankRowFromBottom = size - Math.floor(board.indexOf(0) / size);
+      return (inversions + blankRowFromBottom) % 2 === 1;
+    }
+
+    function shuffle() {
+      let guard = 0;
+      do {
+        tiles = [...Array(size * size).keys()].map((n) => (n + 1) % (size * size));
+        let previous = -1;
+        const steps = 120 + Math.floor(Math.random() * 80);
+        for (let step = 0; step < steps; step += 1) {
+          const empty = tiles.indexOf(0);
+          const moves = legalMoves(empty).filter((i) => tiles[i] !== previous);
+          const pick = moves[Math.floor(Math.random() * moves.length)];
+          previous = tiles[pick];
+          [tiles[empty], tiles[pick]] = [tiles[pick], tiles[empty]];
+        }
+        guard += 1;
+      } while ((!sliderIsSolvable(tiles) || isSolved()) && guard < 24);
     }
 
     function render(animate) {
@@ -895,10 +1022,12 @@
     const shotLine = document.querySelector(".golf-shot");
     const cueLine = document.querySelector(".golf-cue");
     const cueTip = document.querySelector(".golf-cue-tip");
+    const forcePoly = document.querySelector(".golf-force");
 
     function hideAim() {
       shotLine.style.opacity = "0";
       cueLine.style.opacity = "0";
+      forcePoly.style.opacity = "0";
       cueTip.style.opacity = "0";
     }
 
@@ -907,31 +1036,41 @@
         hideAim();
         return;
       }
-      const pullX = aimCourse.x - ball.x;
-      const pullY = aimCourse.y - ball.y;
-      const len = Math.hypot(pullX, pullY);
+      const origin = courseToOverlay(ball.x, ball.y);
+      const dx = aimOverlay.x - origin.x;
+      const dy = aimOverlay.y - origin.y;
+      const len = Math.hypot(dx, dy);
       if (len < 8) {
         hideAim();
         return;
       }
       const rect = golf.getBoundingClientRect();
       aimSvg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
-      const origin = courseToOverlay(ball.x, ball.y);
-      const ux = (aimOverlay.x - origin.x) / Math.hypot(aimOverlay.x - origin.x, aimOverlay.y - origin.y);
-      const uy = (aimOverlay.y - origin.y) / Math.hypot(aimOverlay.x - origin.x, aimOverlay.y - origin.y);
-      const shotLen = Math.min(Math.hypot(aimOverlay.x - origin.x, aimOverlay.y - origin.y), 220);
-      shotLine.setAttribute("x1", origin.x);
-      shotLine.setAttribute("y1", origin.y);
-      shotLine.setAttribute("x2", origin.x - ux * shotLen);
-      shotLine.setAttribute("y2", origin.y - uy * shotLen);
+      const ux = dx / len;
+      const uy = dy / len;
+      const power = Math.min(len, 220) / 220;
+      const half = 5 + power * 46;
+      const px = -uy;
+      const py = ux;
+      forcePoly.setAttribute("points", [
+        `${origin.x},${origin.y}`,
+        `${aimOverlay.x + px * half},${aimOverlay.y + py * half}`,
+        `${aimOverlay.x - px * half},${aimOverlay.y - py * half}`
+      ].join(" "));
       cueLine.setAttribute("x1", origin.x);
       cueLine.setAttribute("y1", origin.y);
       cueLine.setAttribute("x2", aimOverlay.x);
       cueLine.setAttribute("y2", aimOverlay.y);
-      cueTip.setAttribute("cx", aimOverlay.x);
-      cueTip.setAttribute("cy", aimOverlay.y);
-      shotLine.style.opacity = "0.7";
-      cueLine.style.opacity = "0.9";
+      const shotLen = 18 + power * 28;
+      shotLine.setAttribute("x1", origin.x);
+      shotLine.setAttribute("y1", origin.y);
+      shotLine.setAttribute("x2", origin.x - ux * shotLen);
+      shotLine.setAttribute("y2", origin.y - uy * shotLen);
+      cueTip.setAttribute("cx", origin.x - ux * (shotLen + 8));
+      cueTip.setAttribute("cy", origin.y - uy * (shotLen + 8));
+      forcePoly.style.opacity = String(0.55 + power * 0.4);
+      cueLine.style.opacity = "0.8";
+      shotLine.style.opacity = "0.45";
       cueTip.style.opacity = "1";
     }
 
@@ -974,11 +1113,15 @@
       golfFrame = requestAnimationFrame(golfLoop);
     }
 
+    let holeTaps = 0;
+
     function closeGolf() {
+      closeBook();
       golf.hidden = true;
       aiming = false;
       aimCourse = null;
       aimOverlay = null;
+      holeTaps = 0;
       hideAim();
       cancelAnimationFrame(golfFrame);
       tenTaps = 0;
@@ -991,7 +1134,20 @@
     }
 
     canvas.addEventListener("pointerdown", (event) => {
-      if (golf.hidden || moving || sinking || finished) return;
+      if (golf.hidden || moving || sinking) return;
+      const pos = courseFromEvent(event);
+      const onHole = Math.hypot(pos.x - hole.x, pos.y - hole.y) <= hole.r + 10;
+      if (onHole) {
+        event.preventDefault();
+        holeTaps += 1;
+        if (holeTaps >= 3) {
+          holeTaps = 0;
+          openBook();
+        }
+        return;
+      }
+      holeTaps = 0;
+      if (finished) return;
       event.preventDefault();
       aiming = true;
       setAim(event);
@@ -1016,8 +1172,174 @@
       hideAim();
     });
     golfExit.addEventListener("click", closeGolf);
+    const bookEl = document.querySelector(".book");
+    const bookNote = document.querySelector(".book-note");
+    const bookExit = document.querySelector(".book-exit");
+    const bookPrice = document.querySelector("#book-price");
+    const bookEquity = document.querySelector("#book-equity");
+    const bookPosition = document.querySelector("#book-position");
+    const bookChart = document.querySelector(".book-chart");
+    const bookCtx = bookChart.getContext("2d");
+    const bookStore = {
+      key: "bcaa-tape",
+      memory: null,
+      cookiesWork: true,
+      load() {
+        const row = document.cookie.split("; ").find((part) => part.startsWith(`${this.key}=`));
+        if (!row) return this.memory;
+        try {
+          return JSON.parse(decodeURIComponent(row.slice(this.key.length + 1)));
+        } catch (e) {
+          return this.memory;
+        }
+      },
+      save(state) {
+        const value = encodeURIComponent(JSON.stringify(state));
+        document.cookie = `${this.key}=${value}; Max-Age=31536000; Path=/; SameSite=Lax`;
+        if (!document.cookie.includes(`${this.key}=`)) {
+          this.cookiesWork = false;
+          this.memory = state;
+          return;
+        }
+        this.cookiesWork = true;
+      }
+    };
+    let book = { equity: 10000, exposure: 0, price: 100, lev: 10, ticks: [100] };
+    let bookTimer = 0;
+    let bookNoteTimer = 0;
+
+    function bookPayload() {
+      return {
+        equity: Math.round(book.equity * 100) / 100,
+        exposure: Math.round(book.exposure * 100) / 100,
+        price: Math.round(book.price * 100) / 100,
+        lev: book.lev,
+        ticks: book.ticks.slice(-40).map((n) => Math.round(n * 100) / 100)
+      };
+    }
+
+    function saveBook() {
+      bookStore.save(bookPayload());
+    }
+
+    function money(n) {
+      const sign = n < 0 ? "-" : "";
+      return `${sign}$${Math.abs(n).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+    }
+
+    function drawBook() {
+      const ticks = book.ticks;
+      const w = bookChart.width;
+      const h = bookChart.height;
+      bookCtx.clearRect(0, 0, w, h);
+      bookCtx.fillStyle = "#c9d3de";
+      bookCtx.fillRect(0, 0, w, h);
+      if (ticks.length < 2) return;
+      const min = Math.min(...ticks);
+      const max = Math.max(...ticks);
+      const span = Math.max(max - min, 0.01);
+      bookCtx.beginPath();
+      ticks.forEach((price, i) => {
+        const x = (i / (ticks.length - 1)) * (w - 16) + 8;
+        const y = h - 10 - ((price - min) / span) * (h - 20);
+        if (i === 0) bookCtx.moveTo(x, y);
+        else bookCtx.lineTo(x, y);
+      });
+      bookCtx.strokeStyle = "#525d6f";
+      bookCtx.lineWidth = 3;
+      bookCtx.stroke();
+    }
+
+    function renderBook() {
+      const last = book.ticks[book.ticks.length - 2] ?? book.price;
+      bookPrice.textContent = book.price.toFixed(2);
+      bookPrice.style.color = book.price >= last ? "#3f4c5e" : "#8b97a8";
+      bookEquity.textContent = `Equity ${money(book.equity)}`;
+      const side = book.exposure > 0 ? "Long" : book.exposure < 0 ? "Short" : "Flat";
+      bookPosition.textContent = book.exposure ? `${side} ${money(Math.abs(book.exposure))}` : "Flat";
+      document.querySelector(".book-long").setAttribute("aria-pressed", book.exposure > 0 ? "true" : "false");
+      document.querySelector(".book-short").setAttribute("aria-pressed", book.exposure < 0 ? "true" : "false");
+      document.querySelectorAll(".book-lev button").forEach((button) => {
+        button.setAttribute("aria-pressed", Number(button.dataset.lev) === book.lev ? "true" : "false");
+      });
+      drawBook();
+    }
+
+    function bookTick() {
+      const shock = (Math.random() - 0.5) * 0.018;
+      const previous = book.price;
+      book.price = Math.max(0.5, book.price * (1 + shock));
+      book.equity += book.exposure * ((book.price - previous) / previous);
+      if (book.equity <= 0) {
+        book.exposure = 0;
+        book.equity = 0;
+        bookNote.textContent = "Liquidated.";
+        window.clearTimeout(bookNoteTimer);
+        bookNoteTimer = window.setTimeout(() => {
+          bookNote.textContent = bookStore.cookiesWork ? "Saved in this browser." : "Session only.";
+        }, 1400);
+      }
+      book.ticks.push(book.price);
+      if (book.ticks.length > 40) book.ticks.shift();
+      renderBook();
+      saveBook();
+    }
+
+    function setExposure(sign) {
+      if (book.equity < 1) return;
+      book.exposure = sign * book.equity * book.lev;
+      saveBook();
+      renderBook();
+    }
+
+    function openBook() {
+      const saved = bookStore.load();
+      if (saved && Number.isFinite(saved.equity) && Number.isFinite(saved.price)) {
+        book = {
+          equity: saved.equity,
+          exposure: saved.exposure || 0,
+          price: saved.price,
+          lev: [5, 10, 25].includes(saved.lev) ? saved.lev : 10,
+          ticks: Array.isArray(saved.ticks) && saved.ticks.length ? saved.ticks.slice(-40) : [saved.price]
+        };
+      }
+      bookNote.textContent = bookStore.cookiesWork ? "Saved in this browser." : "Session only.";
+      bookEl.hidden = false;
+      renderBook();
+      window.clearInterval(bookTimer);
+      bookTimer = window.setInterval(bookTick, 70);
+      bookExit.focus();
+    }
+
+    function closeBook() {
+      if (bookEl.hidden) return;
+      window.clearInterval(bookTimer);
+      saveBook();
+      bookEl.hidden = true;
+      if (!golf.hidden) golfExit.focus();
+    }
+
+    document.querySelector(".book-long").addEventListener("click", () => setExposure(1));
+    document.querySelector(".book-short").addEventListener("click", () => setExposure(-1));
+    document.querySelector(".book-flat").addEventListener("click", () => {
+      book.exposure = 0;
+      saveBook();
+      renderBook();
+    });
+    document.querySelectorAll(".book-lev button").forEach((button) => {
+      button.addEventListener("click", () => {
+        book.lev = Number(button.dataset.lev);
+        saveBook();
+        renderBook();
+      });
+    });
+    bookExit.addEventListener("click", closeBook);
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
+      if (!bookEl.hidden) {
+        closeBook();
+        return;
+      }
       if (!golf.hidden) {
         closeGolf();
         return;
